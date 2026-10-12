@@ -195,12 +195,15 @@ export class OutputStageEngine implements OutputStageHandle {
     const compositorLayers: CompositorLayer[] = [];
     for (const entry of this.entries.values()) {
       const { width, height } = mediaSourceSize(entry.media);
+      const opacity = entryOpacity(entry);
+      // Media nodes stay hidden under the compositor; expose the drawn opacity for inspection.
+      entry.wrap.dataset.gscLayerOpacity = String(opacity);
       compositorLayers.push({
         id: entry.layer.cueId,
         source: entry.media,
         sourceWidth: width,
         sourceHeight: height,
-        opacity: entryOpacity(entry),
+        opacity,
         zIndex: Number.parseInt(entry.wrap.style.zIndex, 10) || 0,
         ready: isMediaReady(entry.media),
       });
