@@ -401,6 +401,7 @@
     "createStopCue": "Créer un top d’arrêt pour {{label}}"
   },
   "cueRow": {
+    "loadingAsset": "Chargement du média…",
     "referenceMissing": "Top de référence manquant",
     "addFixturesToLightFade": "Ajoutez des projecteurs et des niveaux à ce fondu de lumière",
     "fadeTargetMissing": "Cible du fondu manquante",
@@ -471,6 +472,13 @@
     "preview": "Aperçu",
     "fadeInSeconds": "Fondu d’entrée (s)",
     "fadeOutSeconds": "Fondu de sortie (s)",
+    "fades": "Fondus",
+    "fadesHint": "Fondu d’entrée après GO et de sortie avant la fin ; arrêter la cue la fait aussi disparaître en fondu.",
+    "fadeCurve": "Courbe",
+    "fadeCurveLinear": "Linéaire",
+    "fadeCurveEqualPower": "Puissance constante",
+    "fadeCurveSCurve": "Courbe en S",
+    "fadeCurveExponential": "Exponentielle",
     "volume": "Volume",
     "pan": "Panoramique",
     "audioBus": "Bus de sortie",
@@ -699,6 +707,10 @@
   "playback": {
     "inPointAria": "Point d’entrée",
     "outPointAria": "Point de sortie",
+    "fadeInAria": "Durée du fondu d’entrée",
+    "fadeOutAria": "Durée du fondu de sortie",
+    "fadeInTooltip": "Fondu d’entrée : {{seconds}} s",
+    "fadeOutTooltip": "Fondu de sortie : {{seconds}} s",
     "seekAria": "Rechercher la position de lecture",
     "progressAria": "Lecture {{time}}{{loopPart}}",
     "loopIteration": "Itération de boucle {{number}}",
@@ -711,7 +723,12 @@
     "loopCount": "{{count}}× boucle",
     "loadingVideo": "Chargement de la vidéo…",
     "loadingWaveform": "Chargement de la forme d’onde…",
-    "assetNotLoadedImport": "Média non chargé — importez le fichier dans Médias."
+    "assetNotLoadedImport": "Média non chargé — importez le fichier dans Médias.",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "zoomFit": "Afficher tout le fichier",
+    "zoomLevel": "{{zoom}}×",
+    "zoomPanAria": "Faire défiler la forme d’onde zoomée"
   },
   "midi": {
     "noteOn": "Ca{{channel}} Note On {{note}} {{velocity}}",

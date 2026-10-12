@@ -133,8 +133,12 @@ jobs:
         shell: bash
         run: |
           BASE=$(node -p "require('./package.json').version")
-          # WiX MSI requires a numeric-only semver pre-release (<=65535), not `-experimental.N`.
-          VERSION="${BASE}-${{ github.run_number }}"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # MSI (WiX) only accepts a numeric pre-release identifier.
+            VERSION="${BASE}-${{ github.run_number }}"
+          else
+            VERSION="${BASE}-experimental.${{ github.run_number }}"
+          fi
           node scripts/sync-version.mjs "$VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
@@ -145,6 +149,13 @@ jobs:
       - name: Install ImageMagick (Windows)
         if: matrix.platform == 'windows-latest'
         run: choco install imagemagick --yes
+
+      # ONNX Runtime / espeak-ng need the MSVC C++ runtime; ship it next to the exe
+      # so fresh Windows installs without the VC++ Redistributable still start.
+      - name: Copy VC++ runtime DLLs (Windows)
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: ./scripts/ci/copy-vc-runtime.ps1
 
       # ort-sys has no prebuilt ONNX Runtime for Intel Mac; use Microsoft's last
       # official x86_64 package and dynamic-link (see setup action).

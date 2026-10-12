@@ -10,6 +10,7 @@ import type { OutputPreviewDestination } from "../types/output";
 /** Live multiview previews — one tile per output window. */
 export function useVisualOutputPreviews(): OutputPreviewDestination[] {
   const activeCueIds = useTransportStore((s) => s.activeCueIds);
+  const releasingCues = useTransportStore((s) => s.releasingCues);
   const activeCueListId = useProjectStore((s) => s.activeCueListId);
   const cueLists = useProjectStore((s) => s.cueLists);
   const byCueId = usePlaybackStore((s) => s.byCueId);
@@ -28,6 +29,7 @@ export function useVisualOutputPreviews(): OutputPreviewDestination[] {
     void activeCueListId;
     void cueLists;
     void byCueId;
+    void releasingCues;
     void frameMs;
     void videoBuses;
     void videoOutputs;
@@ -67,6 +69,7 @@ export function useVisualOutputPreviews(): OutputPreviewDestination[] {
     activeCueListId,
     cueLists,
     byCueId,
+    releasingCues,
     frameMs,
     videoBuses,
     videoOutputs,

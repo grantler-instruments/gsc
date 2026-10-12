@@ -401,6 +401,7 @@
     "createStopCue": "Crear cue de detener para {{label}}"
   },
   "cueRow": {
+    "loadingAsset": "Cargando recurso…",
     "referenceMissing": "Cue de referencia faltante",
     "addFixturesToLightFade": "Añada fixtures y niveles a este fundido de luz",
     "fadeTargetMissing": "Objetivo de fundido faltante",
@@ -471,6 +472,13 @@
     "preview": "Vista previa",
     "fadeInSeconds": "Fundido de entrada (s)",
     "fadeOutSeconds": "Fundido de salida (s)",
+    "fades": "Fundidos",
+    "fadesHint": "Fundido de entrada tras GO y de salida antes del final; al detener la cue también se funde.",
+    "fadeCurve": "Curva",
+    "fadeCurveLinear": "Lineal",
+    "fadeCurveEqualPower": "Potencia constante",
+    "fadeCurveSCurve": "Curva S",
+    "fadeCurveExponential": "Exponencial",
     "volume": "Volumen",
     "pan": "Panorámica",
     "audioBus": "Bus de salida",
@@ -719,6 +727,10 @@
   "playback": {
     "inPointAria": "Punto in",
     "outPointAria": "Punto out",
+    "fadeInAria": "Duración del fundido de entrada",
+    "fadeOutAria": "Duración del fundido de salida",
+    "fadeInTooltip": "Fundido de entrada: {{seconds}} s",
+    "fadeOutTooltip": "Fundido de salida: {{seconds}} s",
     "seekAria": "Buscar posición de reproducción",
     "progressAria": "Reproducción {{time}}{{loopPart}}",
     "loopIteration": "Iteración de bucle {{number}}",
@@ -731,7 +743,12 @@
     "loopCount": "{{count}}× bucle",
     "loadingVideo": "Cargando video…",
     "loadingWaveform": "Cargando forma de onda…",
-    "assetNotLoadedImport": "Asset no cargado — importe el archivo en Assets."
+    "assetNotLoadedImport": "Asset no cargado — importe el archivo en Assets.",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "zoomFit": "Ajustar al archivo completo",
+    "zoomLevel": "{{zoom}}×",
+    "zoomPanAria": "Desplazar forma de onda ampliada"
   },
   "midi": {
     "noteOn": "Ch{{channel}} Note On {{note}} {{velocity}}",

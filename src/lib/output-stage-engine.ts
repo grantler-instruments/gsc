@@ -1,7 +1,7 @@
 import { visualLayerSx } from "../components/visualStageSx";
 import type { OutputLayer } from "../types/output";
 import { vfsGetObjectUrl } from "../vfs/engine";
-import { clamp01 } from "./clamp";
+import { outputLayerOpacityAt } from "./output-opacity";
 import type { OutputBusConfig, OutputStageHandle } from "./output-stage-registry";
 import {
   attachTransportSyncedVideo,
@@ -51,6 +51,20 @@ function mediaSourceSize(media: HTMLVideoElement | HTMLImageElement): {
   };
 }
 
+function mediaDurationOf(media: HTMLVideoElement | HTMLImageElement): number | undefined {
+  return media instanceof HTMLVideoElement && Number.isFinite(media.duration)
+    ? media.duration
+    : undefined;
+}
+
+/** Layer opacity including its built-in fade envelope. */
+function entryOpacity(
+  entry: { layer: OutputLayer; media: HTMLVideoElement | HTMLImageElement },
+  nowMs = Date.now(),
+): number {
+  return outputLayerOpacityAt(entry.layer, nowMs, mediaDurationOf(entry.media));
+}
+
 function isMediaReady(media: HTMLVideoElement | HTMLImageElement): boolean {
   if (media instanceof HTMLVideoElement) {
     return media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
@@ -65,6 +79,7 @@ export class OutputStageEngine implements OutputStageHandle {
   private readonly entries = new Map<string, LayerEntry>();
   private readonly onVideoEnded?: (cueId: string) => void;
   private resizeObserver: ResizeObserver | null = null;
+  private fadeRafId = 0;
 
   constructor(root: HTMLElement, options: OutputStageEngineOptions = {}) {
     this.root = root;
@@ -108,20 +123,22 @@ export class OutputStageEngine implements OutputStageHandle {
     });
 
     this.syncCompositorLayers();
+    this.ensureFadeTick();
   }
 
   setOpacities(layers: OutputLayer[]): void {
     for (const layer of layers) {
       const entry = this.entries.get(layer.cueId);
       if (!entry) continue;
-      entry.layer = { ...entry.layer, opacity: layer.opacity };
+      entry.layer = { ...entry.layer, opacity: layer.opacity, fade: layer.fade };
       if (!this.compositor) {
-        entry.wrap.style.opacity = String(clamp01(layer.opacity));
+        entry.wrap.style.opacity = String(entryOpacity(entry));
       } else {
         entry.wrap.style.opacity = "0";
       }
     }
     this.syncCompositorLayers();
+    this.ensureFadeTick();
   }
 
   syncBusConfig(config: OutputBusConfig): void {
@@ -132,6 +149,8 @@ export class OutputStageEngine implements OutputStageHandle {
   }
 
   destroy(): void {
+    cancelAnimationFrame(this.fadeRafId);
+    this.fadeRafId = 0;
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     document.removeEventListener("visibilitychange", this.handleVisibilityChange);
@@ -140,6 +159,24 @@ export class OutputStageEngine implements OutputStageHandle {
     }
     this.compositor?.destroy();
     this.root.replaceChildren();
+  }
+
+  /** Built-in layer fades are timed from GO, so drive opacity every frame while any exist. */
+  private ensureFadeTick(): void {
+    if (this.fadeRafId !== 0) return;
+    const tick = () => {
+      this.fadeRafId = 0;
+      const fading = [...this.entries.values()].filter((entry) => entry.layer.fade);
+      if (fading.length === 0) return;
+      if (this.compositor) {
+        this.syncCompositorLayers();
+      } else {
+        const now = Date.now();
+        for (const entry of fading) entry.wrap.style.opacity = String(entryOpacity(entry, now));
+      }
+      this.fadeRafId = requestAnimationFrame(tick);
+    };
+    this.fadeRafId = requestAnimationFrame(tick);
   }
 
   private layerHost(): HTMLElement {
@@ -163,7 +200,7 @@ export class OutputStageEngine implements OutputStageHandle {
         source: entry.media,
         sourceWidth: width,
         sourceHeight: height,
-        opacity: entry.layer.opacity,
+        opacity: entryOpacity(entry),
         zIndex: Number.parseInt(entry.wrap.style.zIndex, 10) || 0,
         ready: isMediaReady(entry.media),
       });
@@ -200,9 +237,9 @@ export class OutputStageEngine implements OutputStageHandle {
     }
 
     existing.wrap.style.zIndex = String(zIndex);
-    existing.layer = { ...existing.layer, opacity: layer.opacity };
+    existing.layer = { ...existing.layer, opacity: layer.opacity, fade: layer.fade };
     if (!this.compositor) {
-      existing.wrap.style.opacity = String(clamp01(layer.opacity));
+      existing.wrap.style.opacity = String(entryOpacity(existing));
     }
 
     if (existing.layer.inTime !== layer.inTime || existing.layer.sliceSec !== layer.sliceSec) {
@@ -235,7 +272,7 @@ export class OutputStageEngine implements OutputStageHandle {
       position: "absolute",
       inset: "0",
       zIndex: String(zIndex),
-      opacity: this.compositor ? "0" : String(clamp01(layer.opacity)),
+      opacity: this.compositor ? "0" : String(outputLayerOpacityAt(layer)),
       pointerEvents: "none",
     });
 

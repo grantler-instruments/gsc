@@ -1,6 +1,17 @@
+import type { MediaFadeRelease } from "../lib/media-fade";
+import type { MediaFadeCurve } from "./cue";
 import type { VideoEffect } from "./video-effect";
 import { MASTER_VIDEO_OUTPUT_ID } from "./video-output";
 import type { VideoOutputFrame } from "./video-output-frame";
+
+/** Built-in fade in / fade out for a layer; receivers apply it to opacity each frame. */
+export interface OutputLayerFade {
+  fadeInSec: number;
+  fadeOutSec: number;
+  curve: MediaFadeCurve;
+  /** Set while a stop is fading the layer out. */
+  release?: MediaFadeRelease;
+}
 
 /** Visual layer snapshot sent to the output window. */
 export interface OutputLayer {
@@ -20,6 +31,7 @@ export interface OutputLayer {
   goAtMs: number;
   loop: boolean;
   loopCount: number | "inf";
+  fade?: OutputLayerFade;
 }
 
 export interface OutputState {

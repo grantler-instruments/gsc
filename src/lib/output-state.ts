@@ -15,6 +15,12 @@ import { clamp01 } from "./clamp";
 import { findCueInLists } from "./cue-lists";
 import { getLoopPlayCount } from "./loop";
 import { getMediaDurationSec } from "./media-duration";
+import {
+  type MediaFadeRelease,
+  mediaFadeCurve,
+  mediaFadeInSec,
+  mediaFadeOutSec,
+} from "./media-fade";
 import { getPlaybackSliceSec } from "./playback-slice";
 import { transportNowMs } from "./transport-clock";
 import {
@@ -29,7 +35,18 @@ import {
   resolveOutputBusId,
 } from "./video-outputs";
 
-async function buildLayer(cue: Cue, goAtMs: number): Promise<OutputLayer | undefined> {
+function buildLayerFade(cue: Cue, release?: MediaFadeRelease): OutputLayer["fade"] {
+  const fadeInSec = mediaFadeInSec(cue);
+  const fadeOutSec = mediaFadeOutSec(cue);
+  if (fadeInSec <= 0 && fadeOutSec <= 0 && !release) return undefined;
+  return { fadeInSec, fadeOutSec, curve: mediaFadeCurve(cue), release };
+}
+
+async function buildLayer(
+  cue: Cue,
+  goAtMs: number,
+  release?: MediaFadeRelease,
+): Promise<OutputLayer | undefined> {
   if ((cue.type !== "video" && cue.type !== "image") || !cue.assetPath) {
     return undefined;
   }
@@ -64,6 +81,7 @@ async function buildLayer(cue: Cue, goAtMs: number): Promise<OutputLayer | undef
     goAtMs,
     loop: loopCount !== 1,
     loopCount,
+    fade: buildLayerFade(cue, release),
   };
 }
 
@@ -92,7 +110,7 @@ function activeCueIdsForProgramBus(
 async function buildLayersForActiveCues(
   programBusId: string | undefined,
 ): Promise<{ projectId: string; layers: OutputLayer[] }> {
-  const { activeCueIds, cueStartedAtMs } = useTransportStore.getState();
+  const { activeCueIds, cueStartedAtMs, releasingCues } = useTransportStore.getState();
   const progressByCueId = usePlaybackStore.getState().byCueId;
   const { cueLists, videoBuses, id: projectId } = useProjectStore.getState();
 
@@ -107,7 +125,7 @@ async function buildLayersForActiveCues(
     const progress = progressByCueId[cueId];
     const goAtMs = cueStartedAtMs[cueId] ?? (progress ? now - progress.elapsedSec * 1000 : now);
 
-    const layer = await buildLayer(cue, goAtMs);
+    const layer = await buildLayer(cue, goAtMs, releasingCues[cueId]);
     if (layer) layers.push(layer);
   }
 

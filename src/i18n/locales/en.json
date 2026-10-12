@@ -502,6 +502,7 @@
     }
   },
   "cueRow": {
+    "loadingAsset": "Loading asset…",
     "referenceMissing": "Reference cue missing",
     "addFixturesToLightFade": "Add fixtures and levels to this light fade",
     "fadeTargetMissing": "Fade target missing",
@@ -576,6 +577,13 @@
     "previewHint": "One preview per output window",
     "fadeInSeconds": "Fade in (s)",
     "fadeOutSeconds": "Fade out (s)",
+    "fades": "Fades",
+    "fadesHint": "Fade in after GO and out before the end; stopping the cue fades it out too.",
+    "fadeCurve": "Curve",
+    "fadeCurveLinear": "Linear",
+    "fadeCurveEqualPower": "Equal power",
+    "fadeCurveSCurve": "S-curve",
+    "fadeCurveExponential": "Exponential",
     "volume": "Volume",
     "pan": "Pan",
     "audioRouting": "Audio routing",
@@ -952,6 +960,10 @@
   "playback": {
     "inPointAria": "In point",
     "outPointAria": "Out point",
+    "fadeInAria": "Fade in length",
+    "fadeOutAria": "Fade out length",
+    "fadeInTooltip": "Fade in: {{seconds}} s",
+    "fadeOutTooltip": "Fade out: {{seconds}} s",
     "seekAria": "Seek playback position",
     "progressAria": "Playback {{time}}{{loopPart}}",
     "loopIteration": "Loop iteration {{number}}",
@@ -964,7 +976,12 @@
     "loopCount": "{{count}}× loop",
     "loadingVideo": "Loading video…",
     "loadingWaveform": "Loading waveform…",
-    "assetNotLoadedImport": "Asset not loaded — import the file in Assets."
+    "assetNotLoadedImport": "Asset not loaded — import the file in Assets.",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomFit": "Fit whole file",
+    "zoomLevel": "{{zoom}}×",
+    "zoomPanAria": "Scroll zoomed waveform"
   },
   "midi": {
     "noteOn": "Ch{{channel}} Note On {{note}} {{velocity}}",
