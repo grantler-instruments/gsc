@@ -30,6 +30,7 @@ describe("isOpenableProjectPath", () => {
     "/shows/Example.gsc",
     "/shows/Example.gsc.zip",
     "/shows/Example.qlab5",
+    "/shows/Example.gsc/project.json",
   ])("recognizes an explicit project path: %s", async (path) => {
     await expect(isOpenableProjectPath(path)).resolves.toBe(true);
     expect(isQlab5ProjectFolderPath).not.toHaveBeenCalled();

@@ -44,6 +44,7 @@ import {
   isProjectBundlePath,
   PROJECT_DIR_EXTENSION,
   projectDirNameFromShowName,
+  projectOpenTargetPath,
   projectRootFromSavePath,
 } from "../lib/project-paths";
 import { nestedProjectSaveParentToReject, projectSaveRootStrategy } from "../lib/project-save-flow";
@@ -397,7 +398,8 @@ async function openProjectFromBundleFile(bundlePath: string): Promise<boolean> {
   return openProjectBundleFromPath(bundlePath);
 }
 
-async function openPickedProjectPath(path: string): Promise<boolean> {
+async function openPickedProjectPath(rawPath: string): Promise<boolean> {
+  const path = projectOpenTargetPath(rawPath);
   if (isProjectBundlePath(path)) {
     return openProjectFromBundleFile(path);
   }

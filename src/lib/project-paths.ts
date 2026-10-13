@@ -67,6 +67,17 @@ export function enclosingGscProjectDirPath(targetPath: string): string | null {
   return null;
 }
 
+/** Map `Show.gsc/project.json` to its `.gsc` project directory; other paths are unchanged. */
+export function projectOpenTargetPath(path: string): string {
+  const trimmed = path.replace(/[/\\]+$/, "");
+  const lastSep = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  if (lastSep <= 0) return path;
+  const leaf = trimmed.slice(lastSep + 1);
+  if (leaf.toLowerCase() !== PROJECT_JSON) return path;
+  const parent = trimmed.slice(0, lastSep);
+  return isGscProjectDirPath(parent) ? parent : path;
+}
+
 /** Default folder name for a new desktop project (always ends with `.gsc`). */
 export function projectDirNameFromShowName(name: string): string {
   const base = sanitizeShowName(name);

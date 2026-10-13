@@ -5,6 +5,7 @@ import {
   isGscProjectDirPath,
   isInsideGscProjectDir,
   projectDirNameFromShowName,
+  projectOpenTargetPath,
   projectRootFromSavePath,
 } from "./project-paths";
 
@@ -98,5 +99,34 @@ describe("enclosingGscProjectDirPath", () => {
 
   it("returns null for top-level project folders", () => {
     expect(enclosingGscProjectDirPath("/Users/me/Shows/My_Show.gsc")).toBeNull();
+  });
+});
+
+describe("projectOpenTargetPath", () => {
+  it("maps project.json to its parent .gsc folder", () => {
+    expect(projectOpenTargetPath("/Users/me/Shows/My_Show.gsc/project.json")).toBe(
+      "/Users/me/Shows/My_Show.gsc",
+    );
+  });
+
+  it("preserves Windows separators", () => {
+    expect(projectOpenTargetPath("C:\\Shows\\My_Show.gsc\\project.json")).toBe(
+      "C:\\Shows\\My_Show.gsc",
+    );
+  });
+
+  it("leaves project.json outside a .gsc folder unchanged", () => {
+    expect(projectOpenTargetPath("/Users/me/Shows/plain/project.json")).toBe(
+      "/Users/me/Shows/plain/project.json",
+    );
+  });
+
+  it("leaves other paths unchanged", () => {
+    expect(projectOpenTargetPath("/Users/me/Shows/My_Show.gsc")).toBe(
+      "/Users/me/Shows/My_Show.gsc",
+    );
+    expect(projectOpenTargetPath("/Users/me/Shows/My_Show.gsc/assets/a.wav")).toBe(
+      "/Users/me/Shows/My_Show.gsc/assets/a.wav",
+    );
   });
 });
