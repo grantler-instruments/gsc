@@ -1,10 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { OutputLayer } from "../types/output";
-import {
-  applyOutputLayerOpacities,
-  isOutputLayerFadeAnimating,
-  outputLayerOpacityAt,
-} from "./output-opacity";
+import { isOutputLayerFadeAnimating, outputLayerOpacityAt } from "./output-opacity";
 
 function layer(patch: Partial<OutputLayer> = {}): OutputLayer {
   return {
@@ -24,10 +20,6 @@ function layer(patch: Partial<OutputLayer> = {}): OutputLayer {
 }
 
 const fade = { fadeInSec: 2, fadeOutSec: 4, curve: "linear" as const };
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("outputLayerOpacityAt", () => {
   it("returns the plain opacity without a fade", () => {
@@ -82,21 +74,5 @@ describe("isOutputLayerFadeAnimating", () => {
     expect(isOutputLayerFadeAnimating(layer({ fade }), 1_000)).toBe(true);
     expect(isOutputLayerFadeAnimating(layer({ fade }), 3_000, 10)).toBe(false);
     expect(isOutputLayerFadeAnimating(layer({ fade }), 7_000, 10)).toBe(true);
-  });
-});
-
-describe("applyOutputLayerOpacities", () => {
-  it("writes the faded opacity onto each layer node, reading duration from its video", () => {
-    const node = { style: { opacity: "" }, querySelector: () => ({ duration: 10 }) };
-    const querySelector = vi.fn(() => node);
-    vi.stubGlobal("document", { querySelector });
-    applyOutputLayerOpacities([layer({ fade })], 8_000);
-    expect(querySelector).toHaveBeenCalledWith('[data-gsc-output-layer="v"]');
-    expect(Number(node.style.opacity)).toBeCloseTo(0.4);
-  });
-
-  it("skips layers that are not mounted", () => {
-    vi.stubGlobal("document", { querySelector: () => null });
-    expect(() => applyOutputLayerOpacities([layer({ fade })], 0)).not.toThrow();
   });
 });

@@ -68,6 +68,11 @@ beforeEach(() => {
     createElement: () => video,
     body: { appendChild: vi.fn() },
   });
+  vi.stubGlobal(
+    "requestAnimationFrame",
+    vi.fn(() => 1),
+  );
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
   let gainCount = 0;
   ctx = {
     currentTime: 3,

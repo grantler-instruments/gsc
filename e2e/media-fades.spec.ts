@@ -144,8 +144,12 @@ test("video picture fades in after GO", async ({ page }) => {
   await openActiveCuesTab(page);
   await pressTransportGo(page);
 
-  const preview = activeCuesPanel(page).locator("video").first();
-  const opacity = () => preview.evaluate((el) => Number(getComputedStyle(el).opacity));
+  const preview = activeCuesPanel(page).locator("[data-gsc-output-layer]").first();
+  // The WebGL compositor draws hidden media, so read the opacity it was given.
+  const opacity = () =>
+    preview.evaluate((el) =>
+      Number((el as HTMLElement).dataset.gscLayerOpacity ?? getComputedStyle(el).opacity),
+    );
   await expect(preview).toBeAttached();
   await expect.poll(opacity, { timeout: 2_500, intervals: [50] }).toBeGreaterThan(0.05);
   expect(await opacity()).toBeLessThan(0.95);

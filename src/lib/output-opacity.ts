@@ -1,9 +1,11 @@
 import type { OutputLayer } from "../types/output";
+import { clamp01 } from "./clamp";
 import { isMediaFadeAnimating, type MediaFadeEnvelope, mediaFadeGainAt } from "./media-fade";
-
-function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value));
-}
+import type { OutputBusConfig } from "./output-stage-registry";
+import {
+  applyRegisteredOutputBusConfig,
+  applyRegisteredOutputOpacities,
+} from "./output-stage-registry";
 
 /**
  * Whole run length of a layer, for its end fade. Videos without an Out point
@@ -58,16 +60,11 @@ export function isOutputLayerFadeAnimating(
   return isMediaFadeAnimating(envelope, layer.goAtMs, nowMs, layer.fade?.release);
 }
 
-function layerMediaDuration(node: HTMLElement): number | undefined {
-  const video = node.querySelector("video");
-  return video && Number.isFinite(video.duration) ? video.duration : undefined;
+/** Update output layer opacity without React re-renders. */
+export function applyOutputLayerOpacities(layers: OutputLayer[]): void {
+  applyRegisteredOutputOpacities(layers);
 }
 
-/** Update output layer opacity in the DOM without React re-renders. */
-export function applyOutputLayerOpacities(layers: OutputLayer[], nowMs = Date.now()): void {
-  for (const layer of layers) {
-    const node = document.querySelector<HTMLElement>(`[data-gsc-output-layer="${layer.cueId}"]`);
-    if (!node) continue;
-    node.style.opacity = String(outputLayerOpacityAt(layer, nowMs, layerMediaDuration(node)));
-  }
+export function applyOutputBusConfig(config: OutputBusConfig): void {
+  applyRegisteredOutputBusConfig(config);
 }
