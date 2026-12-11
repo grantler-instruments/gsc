@@ -130,7 +130,8 @@ function cueBase(
 
 function applyPendingMemo(cue: Cue, ctx: ConvertContext): Cue {
   if (!ctx.pendingMemo) return cue;
-  const merged = { ...cue, notes: ctx.pendingMemo };
+  const notes = cue.notes ? `${ctx.pendingMemo}\n${cue.notes}` : ctx.pendingMemo;
+  const merged = { ...cue, notes };
   ctx.pendingMemo = null;
   return merged;
 }
@@ -246,7 +247,7 @@ function convertLeafCue(cue: QLabCue, ctx: ConvertContext, parentId?: string): C
           name: cue.name,
           type: "sequence",
           parentId,
-          notes: cue.notes || undefined,
+          notes: fadeCue.notes,
         },
         {
           ...fadeCue,
@@ -337,11 +338,16 @@ function convertCueTree(cue: QLabCue, ctx: ConvertContext, parentId?: string): C
 
   if (isContainer && cue.children.length > 0) {
     const containerId = gscIdFor(ctx, cue.uniqueId || `${ctx.listName}:${cue.number}:container`);
-    out.push({
-      ...cueBase(cue, ctx, parentId),
-      id: containerId,
-      type: containerType(cue),
-    });
+    out.push(
+      applyPendingMemo(
+        {
+          ...cueBase(cue, ctx, parentId),
+          id: containerId,
+          type: containerType(cue),
+        },
+        ctx,
+      ),
+    );
     for (const child of cue.children) {
       insertPreWait(out, child.preWaitSec, containerId);
       out.push(...convertCueTree(child, ctx, containerId));
@@ -369,6 +375,11 @@ function convertCueList(list: QLabCueList, ctx: ConvertContext): CueListSnapshot
 
   for (const cue of effectiveListCues(list)) {
     cues.push(...convertCueTree(cue, ctx));
+  }
+
+  if (ctx.pendingMemo) {
+    warnImport(ctx.report, `Memo at end of "${list.name}" has no following cue; text dropped`);
+    ctx.pendingMemo = null;
   }
 
   ctx.report.importedCueCount += cues.length;

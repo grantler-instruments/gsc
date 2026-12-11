@@ -34,6 +34,25 @@ function asString(value: unknown): string {
   return "";
 }
 
+/** Text that may be a plain string or an archived NSAttributedString / NSMutableString. */
+function asText(value: unknown): string {
+  const direct = asString(value);
+  if (direct) return direct;
+  const record = asRecord(value);
+  if (!record) return "";
+  if ("NSString" in record) return asText(record.NSString);
+  if ("NS.string" in record) return asText(record["NS.string"]);
+  return "";
+}
+
+function pickText(record: Record<string, unknown>, keys: string[]): string {
+  for (const key of keys) {
+    const value = asText(record[key]);
+    if (value) return value;
+  }
+  return "";
+}
+
 function asNumber(value: unknown, fallback = 0): number {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && value.trim() !== "") {
@@ -212,7 +231,7 @@ function parseCueNode(node: unknown, seen: WeakSet<object>): QLabCue | null {
     type,
     armed: pickBool(record, ["armed", "isArmed"], true),
     flagged: pickBool(record, ["flagged", "isFlagged"], false),
-    notes: pickString(record, ["notes", "memoText", "text"]),
+    notes: pickText(record, ["notes", "memoText", "text"]),
     continueMode: normalizeContinueMode(record.continueMode ?? record.continuation),
     preWaitSec: pickNumber(record, ["preWait", "preWaitTime", "preWaitDuration"]),
     postWaitSec: pickNumber(record, ["postWait", "postWaitTime", "postWaitDuration"]),
