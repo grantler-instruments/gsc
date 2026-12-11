@@ -4,6 +4,7 @@ import {
   getStopTarget,
   isContainerCue,
   isFadeCue,
+  isMemoCue,
   isParallelGroup,
   isSequenceGroup,
   isStopCue,
@@ -58,6 +59,8 @@ export function fireStepCues(
       fireStopCue(cue, cues, actions.stopMany);
     } else if (isWaitCue(cue)) {
       /* no-op — sequence timer advances after wait duration */
+    } else if (isMemoCue(cue)) {
+      /* no-op — text only */
     } else if (isFadeCue(cue)) {
       triggerFadeCue(cue, cues);
     } else if (cue.type === "dmx") {

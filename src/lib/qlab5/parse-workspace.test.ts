@@ -37,6 +37,10 @@ describe("convertQlabWorkspaceToSnapshot", () => {
     expect(cues.some((c) => c.type === "video")).toBe(true);
     expect(cues.some((c) => c.type === "midi")).toBe(true);
     expect(cues.some((c) => c.type === "osc")).toBe(true);
+    expect(cues.find((c) => c.type === "memo")).toMatchObject({
+      name: "Operator Note",
+      notes: "Check levels before GO",
+    });
     expect(cues.some((c) => c.type === "group" || c.type === "sequence")).toBe(true);
     expect(report.skippedCues.some((s) => s.type === "Script")).toBe(true);
     expect(report.importedCueCount).toBeGreaterThan(0);

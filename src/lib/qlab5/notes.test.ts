@@ -155,114 +155,79 @@ describe("QLab notes: every cue type keeps its notes", () => {
 });
 
 describe("QLab notes: Memo cues", () => {
-  it("drops the Memo and attaches its attributed notes to the next cue", () => {
-    const { cues } = importCues([
-      memo("m1", "Operator note", attributed("Stand by")),
+  it("imports a Memo as a memo cue with its name and notes", () => {
+    const { cues, warnings } = importCues([
+      memo("m1", "ACT 2", attributed("Wait for house lights")),
       audio("a1", "Stinger"),
     ]);
-    expect(cues.some((c) => c.name === "Operator note")).toBe(false);
-    expect(byName(cues, "Stinger").notes).toBe("Stand by");
+    expect(byName(cues, "ACT 2")).toMatchObject({ type: "memo", notes: "Wait for house lights" });
+    expect(byName(cues, "Stinger").notes).toBeUndefined();
+    expect(warnings).toEqual([]);
   });
 
-  it("uses the Memo name when its notes are empty", () => {
+  it("keeps list order and gives the memo a cue number", () => {
     const { cues } = importCues([
-      memo("m1", "Wait for applause", attributed("")),
-      audio("a1", "Next"),
+      audio("a1", "Before"),
+      memo("m1", "Scene 3", ""),
+      audio("a2", "After"),
     ]);
-    expect(byName(cues, "Next").notes).toBe("Wait for applause");
+    expect(cues.map((c) => c.name)).toEqual(["Before", "Scene 3", "After"]);
+    expect(byName(cues, "Scene 3").number).not.toBe("");
   });
 
-  it("joins Memo text with the next cue's own notes", () => {
+  it("leaves notes undefined when the Memo has none", () => {
+    const { cues } = importCues([memo("m1", "Applause", attributed("")), audio("a1", "Next")]);
+    expect(byName(cues, "Applause").notes).toBeUndefined();
+  });
+
+  it("does not report Memos as skipped", () => {
+    const workspace = parseDecodedWorkspaceRoot(
+      {
+        cueLists: {
+          uniqueID: "l1",
+          name: "Main",
+          cues: [memo("m1", "Note", "x"), audio("a1", "A")],
+        },
+      },
+      "fixture.qlab5",
+    );
+    const { report } = convertQlabWorkspaceToSnapshot(workspace);
+    expect(report.skippedCues.some((entry) => entry.type === "Memo")).toBe(false);
+  });
+
+  it("imports consecutive and trailing Memos as separate cues", () => {
     const { cues } = importCues([
-      memo("m1", "Memo", attributed("Stand by")),
-      audio("a1", "Stinger", { notes: attributed("Loud") }),
+      memo("m1", "One", "1"),
+      memo("m2", "Two", "2"),
+      audio("a1", "Middle"),
+      memo("m3", "End", "3"),
     ]);
-    expect(byName(cues, "Stinger").notes).toBe("Stand by\nLoud");
+    expect(cues.map((c) => [c.name, c.type, c.notes])).toEqual([
+      ["One", "memo", "1"],
+      ["Two", "memo", "2"],
+      ["Middle", "audio", undefined],
+      ["End", "memo", "3"],
+    ]);
   });
 
-  it("applies the Memo to the following cue only", () => {
+  it("keeps a Memo inside a group as a child", () => {
     const { cues } = importCues([
-      memo("m1", "Memo", "Stand by"),
-      audio("a1", "First"),
-      audio("a2", "Second"),
-    ]);
-    expect(byName(cues, "First").notes).toBe("Stand by");
-    expect(byName(cues, "Second").notes).toBeUndefined();
-  });
-
-  it("skips over unsupported cues to the next imported cue", () => {
-    const { cues } = importCues([
-      memo("m1", "Memo", "Stand by"),
-      { uniqueID: "x1", name: "Script", type: "Script" },
-      audio("a1", "After script"),
-    ]);
-    expect(byName(cues, "After script").notes).toBe("Stand by");
-  });
-
-  it("keeps the latest of consecutive Memos and warns", () => {
-    const { cues, warnings } = importCues([
-      memo("m1", "Memo 1", "old"),
-      memo("m2", "Memo 2", "new"),
-      audio("a1", "Target"),
-    ]);
-    expect(byName(cues, "Target").notes).toBe("new");
-    expect(warnings.some((w) => w.includes("Multiple Memos"))).toBe(true);
-  });
-
-  it("attaches a Memo before a group to the group itself", () => {
-    const { cues } = importCues([
-      memo("m1", "Memo", "Group incoming"),
+      audio("a0", "Before"),
       {
         uniqueID: "g1",
         name: "Group",
         type: "Group",
         groupMode: "start_all",
-        cues: [audio("a1", "Child")],
+        cues: [memo("m1", "Inside", "child memo"), audio("a1", "Child")],
       },
     ]);
-    expect(byName(cues, "Group").notes).toBe("Group incoming");
-    expect(byName(cues, "Child").notes).toBeUndefined();
-  });
-
-  it("attaches a Memo before fade-and-stop to the wrapping sequence", () => {
-    const { cues } = importCues([
-      audio("a1", "Bed"),
-      memo("m1", "Memo", "Slow fade"),
-      {
-        uniqueID: "f1",
-        name: "Fade and stop",
-        type: "Fade",
-        duration: 2,
-        cueTargetUniqueID: "a1",
-        stopTargetWhenDone: true,
-        notes: "own",
-      },
-    ]);
-    const sequence = cues.find((c) => c.type === "sequence");
-    const fade = cues.find((c) => c.type === "volumeFade");
-    expect(sequence?.notes).toBe("Slow fade\nown");
-    expect(fade?.notes).toBeUndefined();
-  });
-
-  it("warns about a trailing Memo instead of dropping it silently", () => {
-    const { cues, warnings } = importCues([audio("a1", "Last"), memo("m1", "Memo", "Orphan")]);
-    expect(byName(cues, "Last").notes).toBeUndefined();
-    expect(warnings.some((w) => w.includes('Memo at end of "Main"'))).toBe(true);
-  });
-
-  it("does not carry a Memo across cue lists", () => {
-    const workspace = parseDecodedWorkspaceRoot(
-      {
-        cueLists: [
-          { uniqueID: "l1", name: "One", cues: [audio("a1", "A"), memo("m1", "Memo", "x")] },
-          { uniqueID: "l2", name: "Two", cues: [audio("a2", "B")] },
-        ],
-      },
-      "fixture.qlab5",
-    );
-    const { snapshot } = convertQlabWorkspaceToSnapshot(workspace);
-    const two = snapshot.cueLists.find((l) => l.name === "Two");
-    expect(two?.cues[0]?.notes).toBeUndefined();
+    const group = byName(cues, "Group");
+    expect(byName(cues, "Inside")).toMatchObject({
+      type: "memo",
+      parentId: group.id,
+      notes: "child memo",
+    });
+    expect(group.notes).toBeUndefined();
   });
 });
 

@@ -286,10 +286,11 @@ describe("isCueActive", () => {
 });
 
 describe("isUtilityCue", () => {
-  it("includes stop, wait, and fade cues", () => {
+  it("includes stop, wait, memo, and fade cues", () => {
     expect(isUtilityCue(testCue("a", "A", "audio"))).toBe(false);
     expect(isUtilityCue(testCue("s", "Stop", "stop"))).toBe(true);
     expect(isUtilityCue(testCue("w", "Wait", "wait"))).toBe(true);
+    expect(isUtilityCue(testCue("m", "Memo", "memo"))).toBe(true);
     expect(isUtilityCue(testCue("f", "Fade", "volumeFade", { fadeTargetId: "a" }))).toBe(true);
   });
 });

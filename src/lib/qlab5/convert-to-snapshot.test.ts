@@ -52,7 +52,7 @@ describe("convertQlabWorkspaceToSnapshot", () => {
     });
   });
 
-  it("attaches memo text to the following cue as notes", () => {
+  it("imports memo cues as GSC memo cues", () => {
     const workspace = parseDecodedWorkspaceRoot(
       {
         cueLists: {
@@ -80,10 +80,12 @@ describe("convertQlabWorkspaceToSnapshot", () => {
     );
 
     const { snapshot, report } = convertQlabWorkspaceToSnapshot(workspace);
-    const audio = snapshot.cueLists[0]?.cues.find((cue) => cue.type === "audio");
+    const cues = snapshot.cueLists[0]?.cues ?? [];
 
-    expect(audio?.notes).toBe("Stand by for cue 2");
-    expect(report.skippedCues.some((entry) => entry.type === "Memo")).toBe(true);
+    expect(cues.map((cue) => cue.type)).toEqual(["memo", "audio"]);
+    expect(cues[0]).toMatchObject({ name: "Operator note", notes: "Stand by for cue 2" });
+    expect(cues[1]?.notes).toBeUndefined();
+    expect(report.skippedCues.some((entry) => entry.type === "Memo")).toBe(false);
   });
 
   it("inserts a pre-wait before a cue with preWaitSec", () => {

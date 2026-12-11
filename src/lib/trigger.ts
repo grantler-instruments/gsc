@@ -4,6 +4,7 @@ import {
   getChildCues,
   getStopTarget,
   isFadeCue,
+  isMemoCue,
   isParallelGroup,
   isSequenceGroup,
   isStopCue,
@@ -49,7 +50,7 @@ export function triggerGo(
     return { triggered: [], emptyContainer: !target };
   }
 
-  if (isWaitCue(cue)) {
+  if (isWaitCue(cue) || isMemoCue(cue)) {
     return { triggered: [], emptyContainer: false };
   }
 

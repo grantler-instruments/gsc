@@ -17,11 +17,21 @@ export function isStopCue(cue: Cue): boolean {
   return cue.type === "stop";
 }
 
+/** Text-only cue (like a QLab Memo): GO does nothing and the playhead moves on. */
+export function isMemoCue(cue: Cue): boolean {
+  return cue.type === "memo";
+}
+
 export { isFadeCue, isLightFadeCue, isOpacityFadeCue, isPanFadeCue, isVolumeFadeCue } from "./fade";
 
-/** Stop, wait, or fade utility cues — not fired as playback leaves in parallel groups. */
+/** Stop, wait, memo, or fade utility cues — not fired as playback leaves in parallel groups. */
 export function isUtilityCue(cue: Cue): boolean {
-  return isStopCue(cue) || isWaitCue(cue) || isFadeCue(cue);
+  return isStopCue(cue) || isWaitCue(cue) || isMemoCue(cue) || isFadeCue(cue);
+}
+
+/** Inline rename in the cue list: memo text lives in its name, other utility names are derived. */
+export function canInlineRenameCue(cue: Cue): boolean {
+  return isMemoCue(cue) || !isUtilityCue(cue);
 }
 
 /** Cues that can be targeted by a stop cue (playback/media/containers, not one-shot MIDI/OSC). */

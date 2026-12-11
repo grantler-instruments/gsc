@@ -26,6 +26,7 @@ export const featureCategoryKeys: FeatureCategoryKey[] = [
       { key: "featureLightTitle", descKey: "featureLightDesc", cueType: "dmx" },
       { key: "featureWaitTitle", descKey: "featureWaitDesc", cueType: "wait" },
       { key: "featureStopTitle", descKey: "featureStopDesc", cueType: "stop" },
+      { key: "featureMemoTitle", descKey: "featureMemoDesc", cueType: "memo" },
       { key: "featureVolumeFadeTitle", descKey: "featureVolumeFadeDesc", cueType: "volumeFade" },
       { key: "featureOpacityFadeTitle", descKey: "featureOpacityFadeDesc", cueType: "opacityFade" },
       { key: "featurePanFadeTitle", descKey: "featurePanFadeDesc", cueType: "panFade" },

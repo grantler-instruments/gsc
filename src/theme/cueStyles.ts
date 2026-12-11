@@ -22,6 +22,7 @@ export const CUE_TYPE_COLORS: Record<CueType | AssetKind, { color: string; bgcol
   sequence: { color: "#9eb8ff", bgcolor: "#1e2438" },
   stop: { color: "#e88a8a", bgcolor: "#3a1e1e" },
   wait: { color: "#e8c86d", bgcolor: "#3a3218" },
+  memo: { color: "#c0c6d0", bgcolor: "#2a2f38" },
   volumeFade: { color: "#8ac4e8", bgcolor: "#1e2e3a" },
   opacityFade: { color: "#c4a8e8", bgcolor: "#2a1e3a" },
   panFade: { color: "#8ad4b8", bgcolor: "#1e3a30" },
@@ -40,6 +41,7 @@ export const ADD_CUE_ICON_COLORS: Partial<Record<CueType, string>> = {
   group: "#c9a227",
   sequence: "#9eb8ff",
   wait: "#e8c86d",
+  memo: "#c0c6d0",
   volumeFade: "#8ac4e8",
   opacityFade: "#c4a8e8",
   panFade: "#8ad4b8",
@@ -172,6 +174,8 @@ export interface CueRowStyleState {
   isVolumeFade: boolean;
   isOpacityFade: boolean;
   isLightFade: boolean;
+  /** Text-only memo cue: name shown in italics like a stage-manager note. */
+  isMemo?: boolean;
   isSequenceStep: boolean;
   hasWarning: boolean;
   highlightAsTarget: boolean;
@@ -320,6 +324,7 @@ export function cueNameSx(
     | "isVolumeFade"
     | "isOpacityFade"
     | "isLightFade"
+    | "isMemo"
     | "hasWarning"
   >,
 ): SxProps<Theme> {
@@ -339,6 +344,7 @@ export function cueNameSx(
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
+    ...(state.isMemo && { fontStyle: "italic" }),
     ...(state.primarySelected && {
       fontWeight: 600,
       color: cueNameColor ?? "text.primary",

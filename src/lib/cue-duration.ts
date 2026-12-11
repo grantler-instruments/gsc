@@ -1,6 +1,7 @@
 import type { Cue } from "../types/cue";
 import {
   expandSequenceSteps,
+  isMemoCue,
   isParallelGroup,
   isSequenceGroup,
   resolveParallelGoIds,
@@ -40,6 +41,10 @@ export function estimateStepDurationMs(stepCueIds: string[], cues: Cue[]): numbe
 }
 
 function leafDurationMs(cue: Cue): number {
+  if (isMemoCue(cue)) {
+    return MIN_STEP_SEC * 1000;
+  }
+
   if (isWaitCue(cue)) {
     return Math.max(MIN_STEP_SEC * 1000, getWaitDurationSec(cue) * 1000);
   }

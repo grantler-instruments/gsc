@@ -199,6 +199,7 @@ export const CueRow = memo(function CueRow({
     isVolumeFade: isFade && cue.type === "volumeFade",
     isOpacityFade: isFade && cue.type === "opacityFade",
     isLightFade: isFade && cue.type === "lightFade",
+    isMemo: cue.type === "memo",
     isSequenceStep: isCurrentSequenceStep,
     hasWarning,
     highlightAsTarget,

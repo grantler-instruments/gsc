@@ -32,6 +32,7 @@ type AddCueMenuType = Extract<
   | "sequence"
   | "stop"
   | "wait"
+  | "memo"
   | "volumeFade"
   | "opacityFade"
   | "panFade"
@@ -43,7 +44,7 @@ const ADD_CUE_SECTIONS: { subheaderKey?: string; types: readonly AddCueMenuType[
   { subheaderKey: "cueMenu.sectionGroup", types: ["sequence", "group"] },
   {
     subheaderKey: "cueMenu.sectionUtility",
-    types: ["wait", "stop", "volumeFade", "opacityFade", "panFade", "lightFade"],
+    types: ["wait", "stop", "memo", "volumeFade", "opacityFade", "panFade", "lightFade"],
   },
 ];
 
@@ -92,6 +93,8 @@ export function AddCueMenu({ dropUp = false, fullWidth = false }: AddCueMenuProp
       addCue({ name: getCueTypeLabel("wait"), type: "wait" });
     } else if (type === "stop") {
       addCue({ name: getCueTypeLabel("stop"), type: "stop" });
+    } else if (type === "memo") {
+      addCue({ name: getCueTypeLabel("memo"), type: "memo" });
     } else {
       const nameKey = DEFAULT_CUE_NAME_KEYS[type];
       addCue({ name: nameKey ? t(nameKey) : getCueTypeLabel(type), type });

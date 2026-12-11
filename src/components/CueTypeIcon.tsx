@@ -9,6 +9,7 @@ import OpacityIcon from "@mui/icons-material/Opacity";
 import PianoIcon from "@mui/icons-material/Piano";
 import PlaylistPlayIcon from "@mui/icons-material/PlaylistPlay";
 import RecordVoiceOverIcon from "@mui/icons-material/RecordVoiceOver";
+import StickyNote2OutlinedIcon from "@mui/icons-material/StickyNote2Outlined";
 import StopCircleOutlinedIcon from "@mui/icons-material/StopCircleOutlined";
 import SurroundSoundIcon from "@mui/icons-material/SurroundSound";
 import VideocamIcon from "@mui/icons-material/Videocam";
@@ -34,6 +35,7 @@ const CUE_TYPE_ICONS: Record<CueType, ElementType<SvgIconProps>> = {
   sequence: PlaylistPlayIcon,
   stop: StopCircleOutlinedIcon,
   wait: HourglassEmptyIcon,
+  memo: StickyNote2OutlinedIcon,
   volumeFade: VolumeDownIcon,
   opacityFade: OpacityIcon,
   panFade: SurroundSoundIcon,

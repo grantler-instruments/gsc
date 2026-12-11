@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { isUtilityCue } from "../../lib/cues";
+import { canInlineRenameCue } from "../../lib/cues";
 import { useProjectStore } from "../../stores/project";
 import type { Cue } from "../../types/cue";
 
@@ -11,7 +11,7 @@ export function useCueListRename(cues: Cue[]) {
   const startRename = useCallback(
     (cueId: string) => {
       const cue = cues.find((c) => c.id === cueId);
-      if (!cue || isUtilityCue(cue)) return;
+      if (!cue || !canInlineRenameCue(cue)) return;
       setRenamingCueId(cueId);
       setRenameValue(cue.name);
     },

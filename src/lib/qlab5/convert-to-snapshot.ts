@@ -35,7 +35,6 @@ interface ConvertContext {
   idMap: Map<string, string>;
   report: ImportReport;
   listName: string;
-  pendingMemo: string | null;
 }
 
 function mapMidiKind(messageType: string): MidiMessageKind {
@@ -99,21 +98,6 @@ function effectiveListCues(list: QLabCueList): QLabCue[] {
   return list.cues;
 }
 
-function convertMemo(ctx: ConvertContext, cue: QLabCue): void {
-  const text = cue.notes || cue.name;
-  if (ctx.pendingMemo) {
-    warnImport(ctx.report, `Multiple Memos before next cue; keeping latest (${cue.number})`);
-  }
-  ctx.pendingMemo = text;
-  skipCue(ctx.report, {
-    number: cue.number,
-    name: cue.name,
-    type: cue.type,
-    reason: "Memo imported as notes on the following cue",
-    listName: ctx.listName,
-  });
-}
-
 function cueBase(
   cue: QLabCue,
   ctx: ConvertContext,
@@ -128,20 +112,14 @@ function cueBase(
   };
 }
 
-function applyPendingMemo(cue: Cue, ctx: ConvertContext): Cue {
-  if (!ctx.pendingMemo) return cue;
-  const notes = cue.notes ? `${ctx.pendingMemo}\n${cue.notes}` : ctx.pendingMemo;
-  const merged = { ...cue, notes };
-  ctx.pendingMemo = null;
-  return merged;
-}
-
 function convertLeafCue(cue: QLabCue, ctx: ConvertContext, parentId?: string): Cue | Cue[] | null {
   const typeKey = cue.type;
 
   if (typeKey === "Memo") {
-    convertMemo(ctx, cue);
-    return null;
+    return {
+      ...cueBase(cue, ctx, parentId),
+      type: "memo",
+    };
   }
 
   if (SKIPPED_TYPES.has(typeKey)) {
@@ -156,53 +134,44 @@ function convertLeafCue(cue: QLabCue, ctx: ConvertContext, parentId?: string): C
   }
 
   if (typeKey === "Audio") {
-    return applyPendingMemo(
-      {
-        ...cueBase(cue, ctx, parentId),
-        type: "audio",
-        assetPath: cue.fileTarget?.path,
-        volume: cue.volume,
-        pan: cue.pan,
-        fadeIn: cue.fadeInSec || undefined,
-        fadeOut: cue.fadeOutSec || undefined,
-        inTime: cue.inTimeSec || undefined,
-        outTime: cue.outTimeSec || undefined,
-        loop: cue.loop || undefined,
-      },
-      ctx,
-    );
+    return {
+      ...cueBase(cue, ctx, parentId),
+      type: "audio",
+      assetPath: cue.fileTarget?.path,
+      volume: cue.volume,
+      pan: cue.pan,
+      fadeIn: cue.fadeInSec || undefined,
+      fadeOut: cue.fadeOutSec || undefined,
+      inTime: cue.inTimeSec || undefined,
+      outTime: cue.outTimeSec || undefined,
+      loop: cue.loop || undefined,
+    };
   }
 
   if (typeKey === "Video" || typeKey === "Camera") {
     if (typeKey === "Camera") {
       warnImport(ctx.report, `Camera cue ${cue.number} imported as video`);
     }
-    return applyPendingMemo(
-      {
-        ...cueBase(cue, ctx, parentId),
-        type: "video",
-        assetPath: cue.fileTarget?.path,
-        opacity: cue.opacity,
-        fadeIn: cue.fadeInSec || undefined,
-        fadeOut: cue.fadeOutSec || undefined,
-        inTime: cue.inTimeSec || undefined,
-        outTime: cue.outTimeSec || undefined,
-        loop: cue.loop || undefined,
-      },
-      ctx,
-    );
+    return {
+      ...cueBase(cue, ctx, parentId),
+      type: "video",
+      assetPath: cue.fileTarget?.path,
+      opacity: cue.opacity,
+      fadeIn: cue.fadeInSec || undefined,
+      fadeOut: cue.fadeOutSec || undefined,
+      inTime: cue.inTimeSec || undefined,
+      outTime: cue.outTimeSec || undefined,
+      loop: cue.loop || undefined,
+    };
   }
 
   if (typeKey === "Wait") {
-    return applyPendingMemo(
-      {
-        ...cueBase(cue, ctx, parentId),
-        type: "wait",
-        waitDurationSec: cue.durationSec || cue.postWaitSec || 1,
-        notes: cue.notes || undefined,
-      },
-      ctx,
-    );
+    return {
+      ...cueBase(cue, ctx, parentId),
+      type: "wait",
+      waitDurationSec: cue.durationSec || cue.postWaitSec || 1,
+      notes: cue.notes || undefined,
+    };
   }
 
   if (typeKey === "Stop") {
@@ -210,32 +179,26 @@ function convertLeafCue(cue: QLabCue, ctx: ConvertContext, parentId?: string): C
     if (cue.targetUniqueId && !stopTargetId) {
       warnImport(ctx.report, `Stop cue ${cue.number} target not yet mapped`);
     }
-    return applyPendingMemo(
-      {
-        ...cueBase(cue, ctx, parentId),
-        type: "stop",
-        stopTargetId,
-        notes: cue.notes || undefined,
-      },
-      ctx,
-    );
+    return {
+      ...cueBase(cue, ctx, parentId),
+      type: "stop",
+      stopTargetId,
+      notes: cue.notes || undefined,
+    };
   }
 
   if (typeKey === "Fade") {
     const targetId = cue.targetUniqueId ? ctx.idMap.get(cue.targetUniqueId) : undefined;
     const fadeType: FadeCueType = cue.fadeOpacity ? "opacityFade" : "volumeFade";
-    const fadeCue = applyPendingMemo(
-      {
-        ...cueBase(cue, ctx, parentId),
-        type: fadeType,
-        fadeTargetId: targetId,
-        fadeDuration: cue.durationSec || 1,
-        fadeFrom: cue.fadeFrom ?? undefined,
-        fadeTo: cue.fadeTo ?? 0,
-        notes: cue.notes || undefined,
-      },
-      ctx,
-    );
+    const fadeCue = {
+      ...cueBase(cue, ctx, parentId),
+      type: fadeType,
+      fadeTargetId: targetId,
+      fadeDuration: cue.durationSec || 1,
+      fadeFrom: cue.fadeFrom ?? undefined,
+      fadeTo: cue.fadeTo ?? 0,
+      notes: cue.notes || undefined,
+    };
 
     if (cue.stopTargetWhenDone && targetId) {
       const fadeId = fadeCue.id;
@@ -271,40 +234,34 @@ function convertLeafCue(cue: QLabCue, ctx: ConvertContext, parentId?: string): C
   }
 
   if (typeKey === "MIDI" && cue.midi) {
-    return applyPendingMemo(
-      {
-        ...cueBase(cue, ctx, parentId),
-        type: "midi",
-        midi: {
-          channel: cue.midi.channel,
-          kind: mapMidiKind(cue.midi.messageType),
-          note: cue.midi.note,
-          velocity: cue.midi.velocity,
-          controller: cue.midi.controller,
-          value: cue.midi.value,
-          program: cue.midi.program,
-        },
-        notes: cue.notes || undefined,
+    return {
+      ...cueBase(cue, ctx, parentId),
+      type: "midi",
+      midi: {
+        channel: cue.midi.channel,
+        kind: mapMidiKind(cue.midi.messageType),
+        note: cue.midi.note,
+        velocity: cue.midi.velocity,
+        controller: cue.midi.controller,
+        value: cue.midi.value,
+        program: cue.midi.program,
       },
-      ctx,
-    );
+      notes: cue.notes || undefined,
+    };
   }
 
   if (typeKey === "Network" && cue.osc) {
-    return applyPendingMemo(
-      {
-        ...cueBase(cue, ctx, parentId),
-        type: "osc",
-        osc: {
-          host: cue.osc.host,
-          port: cue.osc.port,
-          address: cue.osc.address,
-          args: mapOscArgs(cue.osc.args),
-        },
-        notes: cue.notes || undefined,
+    return {
+      ...cueBase(cue, ctx, parentId),
+      type: "osc",
+      osc: {
+        host: cue.osc.host,
+        port: cue.osc.port,
+        address: cue.osc.address,
+        args: mapOscArgs(cue.osc.args),
       },
-      ctx,
-    );
+      notes: cue.notes || undefined,
+    };
   }
 
   skipCue(ctx.report, {
@@ -338,16 +295,11 @@ function convertCueTree(cue: QLabCue, ctx: ConvertContext, parentId?: string): C
 
   if (isContainer && cue.children.length > 0) {
     const containerId = gscIdFor(ctx, cue.uniqueId || `${ctx.listName}:${cue.number}:container`);
-    out.push(
-      applyPendingMemo(
-        {
-          ...cueBase(cue, ctx, parentId),
-          id: containerId,
-          type: containerType(cue),
-        },
-        ctx,
-      ),
-    );
+    out.push({
+      ...cueBase(cue, ctx, parentId),
+      id: containerId,
+      type: containerType(cue),
+    });
     for (const child of cue.children) {
       insertPreWait(out, child.preWaitSec, containerId);
       out.push(...convertCueTree(child, ctx, containerId));
@@ -366,7 +318,6 @@ function convertCueTree(cue: QLabCue, ctx: ConvertContext, parentId?: string): C
 
 function convertCueList(list: QLabCueList, ctx: ConvertContext): CueListSnapshot {
   ctx.listName = list.name;
-  ctx.pendingMemo = null;
   const cues: Cue[] = [];
 
   if (list.isCart) {
@@ -375,11 +326,6 @@ function convertCueList(list: QLabCueList, ctx: ConvertContext): CueListSnapshot
 
   for (const cue of effectiveListCues(list)) {
     cues.push(...convertCueTree(cue, ctx));
-  }
-
-  if (ctx.pendingMemo) {
-    warnImport(ctx.report, `Memo at end of "${list.name}" has no following cue; text dropped`);
-    ctx.pendingMemo = null;
   }
 
   ctx.report.importedCueCount += cues.length;
@@ -403,7 +349,6 @@ export function convertQlabWorkspaceToSnapshot(workspace: QLabWorkspace): Conver
     idMap,
     report,
     listName: "",
-    pendingMemo: null,
   };
 
   const cueLists = workspace.cueLists.map((list) => convertCueList(list, ctx));

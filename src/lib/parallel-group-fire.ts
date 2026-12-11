@@ -4,6 +4,7 @@ import {
   getChildCues,
   getStopTarget,
   isFadeCue,
+  isMemoCue,
   isParallelGroup,
   isSequenceGroup,
   isStopCue,
@@ -68,7 +69,7 @@ export function walkParallelGroupChildren(
   for (const child of getChildCues(cues, group.id)) {
     if (isStopCue(child)) {
       applyStopFirstWins(child, cues, resolved, actions.stopMany, options.onSequenceStop);
-    } else if (isWaitCue(child)) {
+    } else if (isWaitCue(child) || isMemoCue(child)) {
       /* no-op */
     } else if (isFadeCue(child)) {
       triggerFadeCue(child, cues);
