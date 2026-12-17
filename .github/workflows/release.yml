@@ -80,6 +80,13 @@ jobs:
         shell: pwsh
         run: ./scripts/ci/copy-vc-runtime.ps1
 
+      # ort-sys rc.12 walks up three levels from OUT_DIR. With Cargo's nested
+      # build script paths it copies DirectML.dll under release/build.
+      - name: Prepare ort-sys DLL destinations (Windows)
+        if: matrix.platform == 'windows-latest'
+        shell: bash
+        run: mkdir -p src-tauri/target/release/build/{examples,deps}
+
       # ort-sys has no prebuilt ONNX Runtime for Intel Mac; use Microsoft's last
       # official x86_64 package and dynamic-link (see setup action).
       - name: Setup ONNX Runtime for macOS x86_64
