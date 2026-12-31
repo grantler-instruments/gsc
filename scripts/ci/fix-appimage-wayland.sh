@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Strip the bundled libwayland-* libraries from the Tauri AppImage and repack it.
+# Move the bundled libwayland-* libraries out of the Tauri AppImage's library
+# path, add a fallback hook, and repack it.
 #
 # Why: linuxdeploy copies the build machine's (Ubuntu 24.04) libwayland-client,
 # -cursor, -egl and -server into usr/lib. libEGL/Mesa is never bundled and always
 # comes from the host, so on newer distros host Mesa ends up loading the older
 # bundled libwayland and the app aborts on launch with
 #   "Could not create default EGL display: EGL_BAD_PARAMETER. Aborting..."
-# (X11/XWayland included). libwayland is ABI-stable and present on every distro
-# new enough to run a glibc 2.39 binary, so the host copy is always the right one.
-# The .deb/.rpm already use the host libwayland and are unaffected.
+# (X11/XWayland included). libwayland is ABI-stable, so the host copy is the
+# right one. The .deb/.rpm already use the host libwayland and are unaffected.
+#
+# The libraries are not deleted: WebKitGTK links libwayland-server, which
+# X11-only systems may lack. Each one moves to usr/lib/wayland-fallback/<soname>/
+# and the AppRun hook appimage-wayland-fallback.sh puts it on LD_LIBRARY_PATH
+# only when the host does not have that library.
 #
 # The repacked AppImage replaces the original in the bundle directory.
 #
@@ -27,6 +32,7 @@ RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/2025110
 RUNTIME_SHA256="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
 
 BUNDLE_DIR="src-tauri/target/release/bundle/appimage"
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 shopt -s nullglob
 images=("$BUNDLE_DIR"/*.AppImage)
@@ -63,9 +69,30 @@ if ((${#wayland_libs[@]} == 0)); then
   echo "Check whether this step is still needed." >&2
   exit 1
 fi
-echo "Removing bundled libwayland:"
-printf '  %s\n' "${wayland_libs[@]#"$ROOT"/}"
-rm -f "${wayland_libs[@]}"
+echo "Moving bundled libwayland to usr/lib/wayland-fallback:"
+for lib in "${wayland_libs[@]}"; do
+  name=$(basename "$lib")
+  echo "  $name"
+  mkdir -p "$ROOT/usr/lib/wayland-fallback/$name"
+  mv "$lib" "$ROOT/usr/lib/wayland-fallback/$name/$name"
+done
+
+# Install the fallback hook and source it from AppRun right before the exec.
+HOOK_NAME="wayland-fallback.sh"
+install -m 0755 "$SCRIPT_DIR/appimage-wayland-fallback.sh" "$ROOT/apprun-hooks/$HOOK_NAME"
+EXEC_LINE='exec "$this_dir"/AppRun.wrapped "$@"'
+if [[ $(grep -cxF "$EXEC_LINE" "$ROOT/AppRun") != 1 ]]; then
+  echo "AppRun does not have the expected exec line; cannot add the hook:" >&2
+  cat "$ROOT/AppRun" >&2
+  exit 1
+fi
+HOOK_LINE="source \"\$this_dir\"/apprun-hooks/\"$HOOK_NAME\""
+awk -v exec_line="$EXEC_LINE" -v hook_line="$HOOK_LINE" \
+  '$0 == exec_line { print hook_line; print "" } { print }' \
+  "$ROOT/AppRun" >"$WORK/AppRun.new"
+install -m 0755 "$WORK/AppRun.new" "$ROOT/AppRun"
+echo "AppRun:"
+sed 's/^/  /' "$ROOT/AppRun"
 
 # Rebuild in place of the original. --appimage-extract-and-run: no FUSE on runners.
 OUT="$WORK/out.AppImage"
@@ -73,7 +100,8 @@ ARCH=x86_64 "$WORK/appimagetool" --appimage-extract-and-run \
   --runtime-file "$WORK/runtime" \
   "$ROOT" "$OUT"
 
-# Sanity check: the new image extracts and has no libwayland left.
+# Sanity check: the new image extracts, has no libwayland left in usr/lib, and
+# AppRun sources the hook.
 mkdir "$WORK/verify"
 (cd "$WORK/verify" && "$OUT" --appimage-extract >/dev/null)
 if compgen -G "$WORK/verify/squashfs-root/usr/lib/libwayland-*" >/dev/null; then
@@ -82,6 +110,10 @@ if compgen -G "$WORK/verify/squashfs-root/usr/lib/libwayland-*" >/dev/null; then
 fi
 if [[ ! -x "$WORK/verify/squashfs-root/AppRun" ]]; then
   echo "Repacked AppImage has no executable AppRun" >&2
+  exit 1
+fi
+if ! grep -qF "$HOOK_NAME" "$WORK/verify/squashfs-root/AppRun"; then
+  echo "Repacked AppRun does not source $HOOK_NAME" >&2
   exit 1
 fi
 
