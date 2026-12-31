@@ -162,6 +162,25 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
 
+      # linuxdeploy bundles Ubuntu 24.04's libwayland-*, which makes host Mesa
+      # fail with "Could not create default EGL display" on newer distros.
+      # Strip them, repack, and replace the release asset.
+      - name: Strip bundled libwayland from AppImage
+        if: matrix.platform == 'ubuntu-24.04'
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./scripts/ci/fix-appimage-wayland.sh
+
+      - name: Upload AppImage for library check
+        if: matrix.platform == 'ubuntu-24.04'
+        uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+          retention-days: 7
+
       # Intel Mac: embed libonnxruntime, re-sign/notarize, refresh release assets.
       - name: Bundle ONNX Runtime into Intel Mac app
         if: contains(matrix.args, 'x86_64-apple-darwin')
@@ -189,3 +208,51 @@ jobs:
           codesign --display --verbose=4 "$APP"
           spctl -a -vvv --type execute "$APP"
           xcrun stapler validate "$APP"
+
+  # Check that the repacked AppImage resolves all its shared libraries on
+  # current distros, with libwayland coming from the host. Each container gets
+  # the GTK 3 / Mesa / ALSA base a desktop has; nothing more.
+  appimage-libs:
+    needs: release
+    # Run even if an unrelated platform (e.g. a macOS build) failed.
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: ubuntu:24.04
+            install: >-
+              apt-get update &&
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends
+              libgtk-3-0t64 libegl1 libgl1 libgbm1 libasound2t64 libudev1
+          - image: debian:trixie
+            install: >-
+              apt-get update &&
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends
+              libgtk-3-0t64 libegl1 libgl1 libgbm1 libasound2t64 libudev1
+          - image: fedora:latest
+            install: >-
+              dnf install -y findutils gtk3 mesa-libEGL mesa-libGL mesa-libgbm alsa-lib systemd-libs
+          - image: archlinux:latest
+            install: >-
+              pacman -Syu --noconfirm findutils gtk3 mesa alsa-lib
+          - image: opensuse/tumbleweed:latest
+            install: >-
+              zypper --non-interactive install findutils libgtk-3-0 Mesa-libEGL1 Mesa-libGL1 libgbm1 libasound2 libudev1
+    name: appimage-libs (${{ matrix.image }})
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: appimage
+          path: appimage
+
+      - name: Install desktop base libraries
+        run: ${{ matrix.install }}
+
+      - name: Check AppImage libraries
+        shell: bash
+        run: ./scripts/ci/check-appimage-libs.sh appimage/*.AppImage
