@@ -225,11 +225,14 @@ jobs:
               apt-get update &&
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends
               libgtk-3-0t64 libegl1 libgl1 libgbm1 libasound2t64 libudev1
+          # libgcrypt20: pulls in libgpg-error0, which linuxdeploy never bundles.
+          # Every Debian desktop has it; trixie's base image lost it when apt
+          # switched from gpgv to sqv.
           - image: debian:trixie
             install: >-
               apt-get update &&
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends
-              libgtk-3-0t64 libegl1 libgl1 libgbm1 libasound2t64 libudev1
+              libgtk-3-0t64 libegl1 libgl1 libgbm1 libasound2t64 libudev1 libgcrypt20
           - image: fedora:latest
             install: >-
               dnf install -y findutils gtk3 mesa-libEGL mesa-libGL mesa-libgbm alsa-lib systemd-libs
