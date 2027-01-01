@@ -1,12 +1,14 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef } from "react";
 import { t } from "../i18n/t";
+import { createBroadcastScheduler } from "../lib/broadcast-scheduler";
 import { registerHostSelectionBroadcaster } from "../lib/host-selection-bridge";
 import { formatAppError, notifyWarningDeduped } from "../lib/notifications";
 import { broadcastRemoteSnapshot, handleRemoteHostCommand } from "../lib/remote-host";
 import { getPlatform } from "../platform";
 import {
   getRemoteServerStatus,
+  isRemoteServerRunning,
   setRemoteProjectRoot,
   startRemoteServer,
 } from "../platform/remote-server";
@@ -21,6 +23,8 @@ import { useUiStore } from "../stores/ui";
 import type { RemoteHostCommand } from "../types/remote";
 
 const BROADCAST_DEBOUNCE_MS = 80;
+/** During playback changes never settle; remotes still get progress at ~4 Hz. */
+const BROADCAST_MAX_WAIT_MS = 250;
 
 function isCueCountChanged(
   state: ReturnType<typeof useProjectStore.getState>,
@@ -43,7 +47,6 @@ function isRelevantUiChange(
 
 /** Host-side: relay store changes to remote clients and handle incoming commands. */
 export function useRemoteHost(sessionReady: boolean): void {
-  const broadcastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoStartAttempted = useRef(false);
 
   useEffect(() => {
@@ -92,14 +95,15 @@ export function useRemoteHost(sessionReady: boolean): void {
       void attemptAutoStart();
     });
 
+    const scheduler = createBroadcastScheduler(pushSnapshot, {
+      debounceMs: BROADCAST_DEBOUNCE_MS,
+      maxWaitMs: BROADCAST_MAX_WAIT_MS,
+    });
     const scheduleBroadcast = () => {
-      if (broadcastTimer.current !== null) {
-        clearTimeout(broadcastTimer.current);
-      }
-      broadcastTimer.current = setTimeout(() => {
-        broadcastTimer.current = null;
-        pushSnapshot();
-      }, BROADCAST_DEBOUNCE_MS);
+      // Each snapshot serializes the whole project: skip it when no server can
+      // receive it. Starting the server and new clients push a fresh snapshot.
+      if (!isRemoteServerRunning()) return;
+      scheduler.schedule();
     };
 
     const unregisterSelectionBroadcaster = registerHostSelectionBroadcaster(pushSnapshot);
@@ -135,9 +139,7 @@ export function useRemoteHost(sessionReady: boolean): void {
       void unlistenConnected.then((unlisten) => unlisten());
       void unlistenSyncRequest.then((unlisten) => unlisten());
       for (const unsub of unsubs) unsub();
-      if (broadcastTimer.current !== null) {
-        clearTimeout(broadcastTimer.current);
-      }
+      scheduler.cancel();
     };
   }, [sessionReady]);
 }
