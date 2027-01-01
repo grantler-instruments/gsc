@@ -31,9 +31,6 @@ let decodeCtx: AudioContext | null = null;
 export function getDecodeAudioContext(): AudioContext {
   if (!decodeCtx) {
     decodeCtx = new AudioContext();
-    // Decoding works on a suspended context. Running, it would keep a silent
-    // output stream open for the app's lifetime (CPU in the audio backend).
-    decodeCtx.suspend?.().catch(() => {});
   }
   return decodeCtx;
 }

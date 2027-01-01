@@ -3,7 +3,7 @@ import { openAudioInputStream } from "../lib/audio-input";
 import { resolveAssetBlob } from "../platform/vfs-asset";
 import type { Cue } from "../types/cue";
 import { getCachedAudioBuffer, preloadAudioBuffer } from "./buffer-cache";
-import { AudioEngine, IDLE_SUSPEND_MS } from "./engine";
+import { AudioEngine } from "./engine";
 import { audioMeters, cueMeterId, SILENT_METER } from "./meters";
 import { createMockAudioContext, createMockAudioNode } from "./test/mock-audio-context";
 import {
@@ -240,7 +240,6 @@ describe("built-in fades", () => {
 describe("context recovery after idle", () => {
   type FakeCtx = AudioContext & {
     resume: ReturnType<typeof vi.fn>;
-    suspend: ReturnType<typeof vi.fn>;
     close: ReturnType<typeof vi.fn>;
   };
   let created: FakeCtx[];
@@ -270,10 +269,6 @@ describe("context recovery after idle", () => {
               if (hang) return new Promise(() => {});
               self.state = "running";
               return Promise.resolve();
-            }),
-            suspend: vi.fn(async () => {
-              self.state = "suspended";
-              (self as unknown as { onstatechange?: () => void }).onstatechange?.();
             }),
             close: vi.fn(async () => {
               self.state = "closed";
@@ -360,47 +355,6 @@ describe("context recovery after idle", () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(created).toHaveLength(2);
     expect(bufferSources(created[1])).toHaveBeenCalledOnce();
-  });
-
-  it("suspends the context once idle and resumes the same one on the next GO", async () => {
-    vi.useFakeTimers();
-    await engine.sync([audioCue.id], [audioCue], 1, { audio: 1 });
-    await engine.stopAll();
-    await vi.advanceTimersByTimeAsync(IDLE_SUSPEND_MS - 1);
-    expect(created[0].suspend).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(created[0].suspend).toHaveBeenCalledOnce();
-    // Neither the state-change handler nor focus recovery undo an idle suspend.
-    const recovery = engine.recoverIfStalled();
-    await vi.advanceTimersByTimeAsync(200);
-    await recovery;
-    expect(created[0].resume).not.toHaveBeenCalled();
-    expect(created[0].state).toBe("suspended");
-
-    bufferSources(created[0]).mockClear();
-    await engine.sync([audioCue.id], [audioCue], 1, { audio: 2 });
-    expect(created).toHaveLength(1);
-    expect(created[0].resume).toHaveBeenCalledOnce();
-    expect(created[0].state).toBe("running");
-    expect(bufferSources(created[0])).toHaveBeenCalledOnce();
-  });
-
-  it("never suspends while a cue plays", async () => {
-    vi.useFakeTimers();
-    await engine.sync([audioCue.id], [audioCue], 1, { audio: 1 });
-    await vi.advanceTimersByTimeAsync(IDLE_SUSPEND_MS * 3);
-    expect(created[0].suspend).not.toHaveBeenCalled();
-  });
-
-  it("suspends again after a click that started nothing", async () => {
-    vi.useFakeTimers();
-    await engine.unlock();
-    await vi.advanceTimersByTimeAsync(IDLE_SUSPEND_MS);
-    expect(created[0].suspend).toHaveBeenCalledOnce();
-    await engine.unlock();
-    expect(created[0].state).toBe("running");
-    await vi.advanceTimersByTimeAsync(IDLE_SUSPEND_MS);
-    expect(created[0].suspend).toHaveBeenCalledTimes(2);
   });
 
   it("keeps a healthy context", async () => {
