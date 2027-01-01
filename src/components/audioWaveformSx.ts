@@ -15,6 +15,20 @@ export const waveformCanvasSx = {
   height: "100%",
 };
 
+/**
+ * Playhead drawn over the canvas. Moving it is a style change, not a full
+ * canvas repaint (which reallocates the canvas and redraws every column).
+ */
+export const waveformPlayheadSx = {
+  position: "absolute",
+  top: 0,
+  bottom: 0,
+  width: "2px",
+  ml: "-0.5px",
+  bgcolor: "var(--accent, #c9a227)",
+  pointerEvents: "none",
+};
+
 export const waveformStatusSx = {
   position: "absolute",
   inset: 0,

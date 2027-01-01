@@ -26,10 +26,42 @@ interface PlaybackSession {
   bounds: PlaybackBounds;
 }
 
+/**
+ * How often progress is written to the playback store while cues run. Every
+ * write re-renders the playing rows and their waveforms; the clock shows
+ * tenths of a second, so 20 Hz loses nothing visible. Cue completion is still
+ * checked every frame, and a change in the playing cues publishes at once.
+ */
+export const PROGRESS_PUBLISH_INTERVAL_MS = 50;
+
+export interface ProgressPublishState {
+  /** Comma-joined cue ids of the last published entries. */
+  keys: string;
+  /** performance.now() of the last publish. */
+  atMs: number;
+}
+
+/** Publish when the playing cues changed, a cue completed, or the interval passed. */
+export function shouldPublishProgress(
+  last: ProgressPublishState,
+  keys: string,
+  anyCompleted: boolean,
+  nowMs: number,
+): boolean {
+  return keys !== last.keys || anyCompleted || nowMs - last.atMs >= PROGRESS_PUBLISH_INTERVAL_MS;
+}
+
+let cueMapCache: { cueLists: unknown; byId: Map<string, Cue> } | null = null;
+
 /** All cues across every list — playback (incl. hot cues) can span lists. */
 function allProjectCuesById(): Map<string, Cue> {
-  const cues = useProjectStore.getState().cueLists.flatMap((l) => l.cues);
-  return new Map(cues.map((c) => [c.id, c]));
+  const { cueLists } = useProjectStore.getState();
+  // Called every frame: rebuild only when the project changed.
+  if (cueMapCache?.cueLists !== cueLists) {
+    const cues = cueLists.flatMap((l) => l.cues);
+    cueMapCache = { cueLists, byId: new Map(cues.map((c) => [c.id, c])) };
+  }
+  return cueMapCache.byId;
 }
 
 function runningSequencesHaveWaitProgress(
@@ -61,6 +93,7 @@ export function usePlaybackProgress(): void {
   useEffect(() => {
     let rafId = 0;
     let ticking = false;
+    const lastPublish: ProgressPublishState = { keys: "", atMs: Number.NEGATIVE_INFINITY };
 
     const stopTickLoop = () => {
       ticking = false;
@@ -74,6 +107,7 @@ export function usePlaybackProgress(): void {
       sessionsRef.current.clear();
       goAtByCueIdRef.current.clear();
       usePlaybackStore.getState().clear();
+      lastPublish.keys = "";
     };
 
     const tryStartSession = (cueId: string, cue: Cue) => {
@@ -215,9 +249,15 @@ export function usePlaybackProgress(): void {
       }
 
       if (entries.length > 0) {
-        usePlaybackStore.getState().setProgress(entries);
+        const keys = entries.map((e) => e.cueId).join(",");
+        if (shouldPublishProgress(lastPublish, keys, completedCueIds.length > 0, nowPerf)) {
+          usePlaybackStore.getState().setProgress(entries);
+          lastPublish.keys = keys;
+          lastPublish.atMs = nowPerf;
+        }
       } else if (!needsProgressUpdates(activeCueIds, runningSequences)) {
         usePlaybackStore.getState().clear();
+        lastPublish.keys = "";
       }
 
       if (completedCueIds.length > 0) {

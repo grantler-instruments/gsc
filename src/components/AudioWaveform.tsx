@@ -38,6 +38,7 @@ import {
   waveformHandleInSx,
   waveformHandleOutSx,
   waveformHandlesSx,
+  waveformPlayheadSx,
   waveformRootSx,
   waveformScrubSx,
   waveformSeekableSx,
@@ -135,7 +136,6 @@ function readWaveformColors(canvas: HTMLCanvasElement) {
     dim: styles.getPropertyValue("--bg-hover").trim() || "rgba(128,128,128,0.25)",
     wave: styles.getPropertyValue("--success").trim() || "#4caf50",
     slice: styles.getPropertyValue("--accent").trim() || "#c9a227",
-    playhead: styles.getPropertyValue("--accent").trim() || "#c9a227",
     scrub: styles.getPropertyValue("--text-muted").trim() || "#888",
   };
 }
@@ -147,7 +147,6 @@ function drawWaveform(
   opts: {
     inTime: number;
     outTime: number | undefined;
-    positionSec: number | undefined;
     hoverSec: number | undefined;
     height: number;
     view: WaveformView;
@@ -251,16 +250,6 @@ function drawWaveform(
     ctx.lineTo(x + 0.5, height);
     ctx.stroke();
     ctx.globalAlpha = 1;
-  }
-
-  if (opts.positionSec !== undefined && durationSec > 0 && Number.isFinite(opts.positionSec)) {
-    const x = xOf(opts.positionSec);
-    ctx.strokeStyle = colors.playhead;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x + 0.5, 0);
-    ctx.lineTo(x + 0.5, height);
-    ctx.stroke();
   }
 }
 
@@ -669,7 +658,6 @@ export function AudioWaveform({
     drawWaveform(canvas, detailPeaks ?? data.peaks, data.durationSec, {
       inTime: inTime ?? 0,
       outTime,
-      positionSec,
       hoverSec:
         dragging === "seek" || (!dragging && hoverSec != null)
           ? (hoverSec ?? undefined)
@@ -691,7 +679,6 @@ export function AudioWaveform({
     hoverSec,
     inTime,
     outTime,
-    positionSec,
     viewSpan,
     viewStart,
   ]);
@@ -717,6 +704,10 @@ export function AudioWaveform({
   const showHandles = editable && !!data && !!onRangeChange;
   const showFadeHandles = editable && !!data && !!onFadeChange;
   const fadeInPct = pctOf(effectiveIn + fadeIn);
+  const playheadPct =
+    positionSec !== undefined && Number.isFinite(positionSec) && durationSec > 0
+      ? pctOf(positionSec)
+      : null;
   const fadeOutPct = pctOf(effectiveOut - fadeOut);
   const showThumbnail =
     hoverPreview && hoverSec !== null && dragging !== "seek" && dragging !== "pan" && thumbnailUrl;
@@ -824,6 +815,9 @@ export function AudioWaveform({
       {data && (
         <>
           <Box component="canvas" ref={canvasRef} aria-hidden sx={waveformCanvasSx} />
+          {playheadPct !== null && (
+            <Box aria-hidden sx={waveformPlayheadSx} style={{ left: `${playheadPct}%` }} />
+          )}
           {showThumbnail && (
             <Box sx={{ ...waveformThumbnailSx, left: `${hoverPct}%` }}>
               <Box component="img" src={thumbnailUrl} alt="" draggable={false} />

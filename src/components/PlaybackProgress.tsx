@@ -60,13 +60,16 @@ export function PlaybackProgress({
           overflow: "hidden",
         }}
       >
+        {/* The fill changes every frame: keep it out of sx. Emotion turns each
+            distinct sx value into a new CSS rule that is never removed. */}
         <Box
           sx={{
             height: "100%",
             borderRadius: 0.5,
             bgcolor: tone === "wait" ? "warning.main" : "success.main",
-            width: `${fillPct}%`,
+            transformOrigin: "left",
           }}
+          style={{ transform: `scaleX(${fillPct / 100})` }}
         />
       </Box>
       <Typography

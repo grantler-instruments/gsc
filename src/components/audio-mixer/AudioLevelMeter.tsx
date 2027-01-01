@@ -98,19 +98,23 @@ export function AudioLevelMeter({
                 inset: 0,
                 background:
                   "linear-gradient(to top, #39bf78 0%, #39bf78 78%, #e8bf45 80%, #e8bf45 94%, #ef5350 95%)",
-                clipPath: `inset(${100 - percent(db)}% 0 0 0)`,
               }}
+              // Live values go in style, not sx: each distinct sx value becomes
+              // a new, never-removed CSS rule (30 Hz per channel).
+              style={{ clipPath: `inset(${100 - percent(db)}% 0 0 0)` }}
             />
             <Box
               component="span"
               sx={{
                 position: "absolute",
                 bgcolor: "text.primary",
-                bottom: `${percent(reading.peakDb[channel])}%`,
                 left: 0,
                 right: 0,
                 height: "1px",
                 transform: "translateY(1px)",
+              }}
+              style={{
+                bottom: `${percent(reading.peakDb[channel])}%`,
                 opacity: reading.peakDb[channel] > -60 ? 0.8 : 0,
               }}
             />
