@@ -1,4 +1,4 @@
-import { getDecodeAudioContext, loadAudioBuffer } from "../audio/buffer-cache";
+import { getCachedAudioBuffer, getDecodeAudioContext } from "../audio/buffer-cache";
 import { resolveAssetBlob } from "../platform/vfs-asset";
 import { vfsHas } from "../vfs/engine";
 import { assetKindFromPath } from "../vfs/import";
@@ -23,31 +23,90 @@ export function clearMediaDuration(assetPath: string): void {
   pending.delete(assetPath);
 }
 
-async function probeAudioDurationSec(assetPath: string): Promise<number | undefined> {
-  if (!vfsHas(assetPath)) return undefined;
-  const buffer = await loadAudioBuffer(assetPath, getDecodeAudioContext());
-  return buffer?.duration;
+/**
+ * Metadata probes running at once. Each opens a media pipeline (GStreamer on
+ * Linux); opening a project probes every asset, so keep it to a trickle.
+ */
+const MAX_CONCURRENT_PROBES = 2;
+/** A pipeline that never reports metadata must not hold its slot forever. */
+const PROBE_TIMEOUT_MS = 15000;
+let activeProbes = 0;
+const probeWaiters: Array<() => void> = [];
+
+async function withProbeSlot<T>(run: () => Promise<T>): Promise<T> {
+  if (activeProbes < MAX_CONCURRENT_PROBES) {
+    activeProbes++;
+  } else {
+    // The finishing probe hands its slot straight to us.
+    await new Promise<void>((resolve) => probeWaiters.push(resolve));
+  }
+  try {
+    return await run();
+  } finally {
+    const next = probeWaiters.shift();
+    if (next) next();
+    else activeProbes--;
+  }
 }
 
-async function probeVideoDurationSec(assetPath: string): Promise<number | undefined> {
+/** Duration from container metadata via a media element: no decode, no PCM in RAM. */
+async function probeElementDurationSec(
+  assetPath: string,
+  tag: "audio" | "video",
+): Promise<number | undefined> {
   const blob = await resolveAssetBlob(assetPath);
   if (!blob) return undefined;
 
   const url = URL.createObjectURL(blob);
+  const element = document.createElement(tag);
   try {
     return await new Promise<number | undefined>((resolve) => {
-      const video = document.createElement("video");
-      video.preload = "metadata";
-      video.onloadedmetadata = () => {
-        const d = video.duration;
+      const timer = setTimeout(() => resolve(undefined), PROBE_TIMEOUT_MS);
+      element.preload = "metadata";
+      element.onloadedmetadata = () => {
+        clearTimeout(timer);
+        const d = element.duration;
         resolve(Number.isFinite(d) && d > 0 ? d : undefined);
       };
-      video.onerror = () => resolve(undefined);
-      video.src = url;
+      element.onerror = () => {
+        clearTimeout(timer);
+        resolve(undefined);
+      };
+      element.src = url;
     });
   } finally {
+    // Release the media pipeline now instead of at garbage collection.
+    element.removeAttribute("src");
+    element.load();
     URL.revokeObjectURL(url);
   }
+}
+
+/**
+ * Audio duration without decoding the whole file. Decoding only to read the
+ * length held the full PCM in RAM (about 10 MB per stereo minute): opening a
+ * show decoded every file at once and could exhaust memory. The exact decoded
+ * duration replaces this value once the file is decoded for playback.
+ */
+async function probeAudioDurationSec(assetPath: string): Promise<number | undefined> {
+  if (!vfsHas(assetPath)) return undefined;
+  const cached = getCachedAudioBuffer(assetPath);
+  if (cached) return cached.duration;
+
+  return withProbeSlot(async () => {
+    const fromMetadata = await probeElementDurationSec(assetPath, "audio");
+    if (fromMetadata !== undefined) return fromMetadata;
+    // Rare: the media element cannot read it but WebAudio can decode it.
+    // Decode once, without caching the PCM.
+    const blob = await resolveAssetBlob(assetPath);
+    if (!blob) return undefined;
+    const buffer = await getDecodeAudioContext().decodeAudioData(await blob.arrayBuffer());
+    return buffer.duration;
+  });
+}
+
+function probeVideoDurationSec(assetPath: string): Promise<number | undefined> {
+  return withProbeSlot(() => probeElementDurationSec(assetPath, "video"));
 }
 
 async function probeMediaDurationSec(assetPath: string): Promise<number | undefined> {
@@ -60,6 +119,9 @@ async function probeMediaDurationSec(assetPath: string): Promise<number | undefi
           ? await probeAudioDurationSec(assetPath)
           : undefined;
 
+    // A decode that finished while we probed set the exact duration: keep it.
+    const exact = getMediaDurationSec(assetPath);
+    if (exact !== undefined) return exact;
     if (duration !== undefined) {
       setMediaDurationSec(assetPath, duration);
     }

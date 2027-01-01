@@ -1,9 +1,11 @@
 /**
- * Frees media RAM only when the system is running low.
+ * Keeps the audio that may play next decoded, and frees media RAM when the
+ * system is running low.
  *
- * Never touches assets that are playing, standing by (selection + lookahead)
- * or sitting in a hot cue bank. With enough
- * RAM this does nothing: the caches keep everything, as before.
+ * Decoded audio is held for protected cues only: playing, standing by
+ * (selection + lookahead) or sitting in a hot cue bank. Those are decoded
+ * ahead of GO, one file at a time; everything else decodes on demand.
+ * Eviction never touches protected assets. With enough RAM it does nothing.
  */
 
 import type { CueList } from "../lib/cue-lists";
@@ -12,12 +14,14 @@ import { getChildCues, isContainerCue } from "../lib/cues";
 import { getMemoryPressure, type MemoryPressure } from "../platform/performance-stats";
 import type { RunningSequence } from "../stores/transport";
 import type { Cue } from "../types/cue";
-import { normalizePath, vfsEvictBlob, vfsResidentEntries } from "../vfs/engine";
+import { normalizePath, vfsEvictBlob, vfsHas, vfsResidentEntries } from "../vfs/engine";
 import { assetKindFromPath } from "../vfs/import";
 import {
   evictAudioBuffer,
+  isAudioBufferCached,
+  isAudioBufferDecoding,
   listAudioCacheEntries,
-  preloadAudioBuffer,
+  loadAudioBuffer,
   subscribeAudioDecodes,
 } from "./buffer-cache";
 
@@ -143,9 +147,6 @@ function collectCandidates(): EvictionCandidate[] {
   return candidates;
 }
 
-/** Paths whose decoded audio was evicted; re-decoded when they come back into standby. */
-const evictedAudioPaths = new Set<string>();
-
 /** Run one eviction pass. Returns bytes released from cache (OS reclamation is asynchronous). */
 export async function runEvictionPass(
   getProtectedPaths: () => Set<string>,
@@ -164,7 +165,6 @@ export async function runEvictionPass(
     if (bytes > 0) {
       freed += bytes;
       freedPaths.push(`${c.kind}:${c.path}`);
-      if (c.kind === "buffer") evictedAudioPaths.add(c.path);
     }
   }
   if (freed > 0) {
@@ -176,13 +176,60 @@ export async function runEvictionPass(
   return freed;
 }
 
-/** Re-decode evicted audio that is protected again (standby moved onto it). */
-export function preloadEvictedProtected(protectedPaths: Set<string>): void {
-  for (const path of evictedAudioPaths) {
-    if (!protectedPaths.has(path)) continue;
-    evictedAudioPaths.delete(path);
-    preloadAudioBuffer(path);
-  }
+/** Protected audio still to decode, in protection order; replaced on every change. */
+let preloadQueue: string[] = [];
+let preloading = false;
+/** Paths that failed to decode; not retried on every state change. */
+const failedPreloads = new Set<string>();
+
+function needsPreload(path: string): boolean {
+  return (
+    assetKindFromPath(path) === "audio" &&
+    !failedPreloads.has(path) &&
+    vfsHas(path) &&
+    !isAudioBufferCached(path) &&
+    !isAudioBufferDecoding(path)
+  );
+}
+
+function pumpPreloads(): void {
+  if (preloading) return;
+  let next = preloadQueue.shift();
+  while (next !== undefined && !needsPreload(next)) next = preloadQueue.shift();
+  if (next === undefined) return;
+  const path = next;
+  preloading = true;
+  loadAudioBuffer(path)
+    .then(
+      (buffer) => {
+        if (!buffer) failedPreloads.add(path);
+      },
+      (err) => {
+        failedPreloads.add(path);
+        console.warn(`[audio] Preload failed for ${path}`, err);
+      },
+    )
+    .finally(() => {
+      preloading = false;
+      pumpPreloads();
+    });
+}
+
+/**
+ * Decode protected audio that is not decoded yet, one file at a time (decoding
+ * several long files at once spikes RAM). Cues that left protection drop out
+ * of the queue; an in-flight decode still finishes.
+ */
+export function preloadProtectedAudio(protectedPaths: Set<string>): void {
+  preloadQueue = [...protectedPaths].filter(needsPreload);
+  pumpPreloads();
+}
+
+/** Test helper: forget queued preloads and failures. */
+export function resetPreloadsForTest(): void {
+  preloadQueue = [];
+  preloading = false;
+  failedPreloads.clear();
 }
 
 export interface MemoryManagerOptions {
@@ -220,11 +267,19 @@ export function startMemoryManager(options: MemoryManagerOptions): () => void {
     }
   };
 
+  // Stores can change several times in one tick; recompute protection once.
+  let preloadScheduled = false;
   const onStateChange = () => {
-    if (evictedAudioPaths.size > 0) preloadEvictedProtected(protectedNow());
+    if (preloadScheduled) return;
+    preloadScheduled = true;
+    queueMicrotask(() => {
+      preloadScheduled = false;
+      if (!stopped) preloadProtectedAudio(protectedNow());
+    });
   };
 
   const unsubscribe = options.subscribe(onStateChange);
+  onStateChange();
   const unsubscribeDecodes = subscribeAudioDecodes(() => {
     if (options.pollPressure) void check();
   });
@@ -233,6 +288,7 @@ export function startMemoryManager(options: MemoryManagerOptions): () => void {
 
   return () => {
     stopped = true;
+    preloadQueue = [];
     unsubscribe();
     unsubscribeDecodes();
     if (timer) clearInterval(timer);

@@ -95,6 +95,10 @@ export function isAudioBufferCached(assetPath: string): boolean {
   return buffers.has(assetPath);
 }
 
+export function isAudioBufferDecoding(assetPath: string): boolean {
+  return decoding.has(assetPath);
+}
+
 export function getAudioCacheBytes(): number {
   let total = 0;
   for (const entry of buffers.values()) total += entry.bytes;
