@@ -189,6 +189,15 @@ jobs:
           prerelease: true
           args: ${{ matrix.args }}
 
+      # Bundled libwayland breaks host Mesa EGL on newer distros; see
+      # scripts/ci/fix-appimage-wayland.sh and release.yml.
+      - name: Strip bundled libwayland from AppImage
+        if: matrix.platform == 'ubuntu-24.04'
+        env:
+          RELEASE_TAG: experimental
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./scripts/ci/fix-appimage-wayland.sh
+
       # Intel Mac: embed libonnxruntime (unsigned experimental builds; no re-sign).
       - name: Bundle ONNX Runtime into Intel Mac app
         if: contains(matrix.args, 'x86_64-apple-darwin')
