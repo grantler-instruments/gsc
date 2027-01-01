@@ -35,6 +35,13 @@ function clampPan(value: number): number {
 const RESUME_TIMEOUT_MS = 500;
 /** Clock probe window used to spot a "running" context whose output device died. */
 const CLOCK_PROBE_MS = 150;
+/**
+ * Quiet time before the context is suspended. A running context keeps the
+ * audio backend (GStreamer on Linux) processing silence: tens of percent of a
+ * core on slow machines. Long enough for reverb tails and quick successive GOs;
+ * any click or key press resumes it before the next GO.
+ */
+export const IDLE_SUSPEND_MS = 10_000;
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -113,6 +120,9 @@ export class AudioEngine {
   private releasingCues: Record<string, MediaFadeRelease> = {};
   private recovering: Promise<void> | null = null;
   private unlocking: Promise<AudioContext> | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** We suspended the context on purpose: do not auto-resume or "recover" it. */
+  private idleSuspended = false;
 
   constructor() {
     if (typeof document === "undefined" || typeof window === "undefined") return;
@@ -158,6 +168,8 @@ export class AudioEngine {
   }
 
   private async resumeOrRebuild(): Promise<AudioContext> {
+    this.cancelIdleSuspend();
+    this.idleSuspended = false;
     let ctx = this.ctx ?? this.createContext();
     // Resume inside the user gesture, then register processors before connecting voices.
     const [resumed] = await Promise.all([resumeWithTimeout(ctx), prepareBusEffects(ctx)]);
@@ -175,7 +187,47 @@ export class AudioEngine {
       this.mixer.sync(this.audioBuses);
       this.mixer.setMasterVolume(this.masterVolume);
     }
+    // A click unlocks without playing anything: suspend again if nothing starts.
+    this.scheduleIdleSuspend();
     return ctx;
+  }
+
+  private hasVoices(): boolean {
+    return (
+      this.voices.size > 0 ||
+      this.videoVoices.size > 0 ||
+      this.streamedAudioVoices.size > 0 ||
+      this.liveAudioVoices.size > 0
+    );
+  }
+
+  private cancelIdleSuspend(): void {
+    if (this.idleTimer !== null) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+  }
+
+  /** (Re)arm the idle suspend; called whenever a voice may have been the last to stop. */
+  private scheduleIdleSuspend(): void {
+    this.cancelIdleSuspend();
+    if (!this.ctx || this.hasVoices()) return;
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      void this.suspendIfIdle();
+    }, IDLE_SUSPEND_MS);
+  }
+
+  private async suspendIfIdle(): Promise<void> {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running" || this.hasVoices() || this.unlocking) return;
+    this.idleSuspended = true;
+    try {
+      await ctx.suspend();
+      console.info("[audio] AudioContext suspended while idle");
+    } catch {
+      /* the next unlock resumes or rebuilds it */
+    }
   }
 
   /**
@@ -195,7 +247,9 @@ export class AudioEngine {
     ctx.onstatechange = () => {
       if (ctx !== this.ctx) return;
       console.info(`[audio] AudioContext state: ${ctx.state}`);
-      if (ctx.state !== "running" && ctx.state !== "closed") void resumeWithTimeout(ctx);
+      if (ctx.state !== "running" && ctx.state !== "closed" && !this.idleSuspended) {
+        void resumeWithTimeout(ctx);
+      }
     };
     this.ctx = ctx;
     return ctx;
@@ -231,7 +285,8 @@ export class AudioEngine {
 
   private async recover(): Promise<void> {
     const ctx = this.ctx;
-    if (!ctx || ctx.state === "closed") return;
+    // Suspended on purpose while idle: the next unlock resumes it.
+    if (!ctx || ctx.state === "closed" || this.idleSuspended) return;
     let healthy = await resumeWithTimeout(ctx);
     if (healthy) {
       const before = ctx.currentTime;
@@ -293,6 +348,7 @@ export class AudioEngine {
     voice.gain.disconnect();
     voice.panner.disconnect();
     this.voices.delete(cueId);
+    this.scheduleIdleSuspend();
   }
 
   private stopVideoVoice(cueId: string): void {
@@ -302,6 +358,7 @@ export class AudioEngine {
     stopVideoVoice(voice);
     this.videoVoices.delete(cueId);
     this.notifyVideoVoiceListeners();
+    this.scheduleIdleSuspend();
   }
 
   private stopStreamedAudioVoice(cueId: string): void {
@@ -310,6 +367,7 @@ export class AudioEngine {
     audioMeters.remove(cueMeterId(cueId));
     stopVideoVoice(voice);
     this.streamedAudioVoices.delete(cueId);
+    this.scheduleIdleSuspend();
   }
 
   private stopLiveAudioVoice(cueId: string): void {
@@ -322,6 +380,7 @@ export class AudioEngine {
     voice.panner.disconnect();
     for (const track of voice.stream.getTracks()) track.stop();
     this.liveAudioVoices.delete(cueId);
+    this.scheduleIdleSuspend();
   }
 
   private async startLiveAudioVoice(
