@@ -24,15 +24,14 @@ import {
   resolveEffectiveVolume,
   useFadeStore,
 } from "../../stores/fade";
-import { usePlaybackStore } from "../../stores/playback";
 import { useProjectStore } from "../../stores/project";
 import { useTransportStore } from "../../stores/transport";
 import { useGscTokens } from "../../theme/useGscTokens";
 import type { Cue } from "../../types/cue";
-import { AudioWaveform } from "../AudioWaveform";
 import { AudioLevelMeter } from "../audio-mixer/AudioLevelMeter";
 import { hasCueChannelStrip } from "../audio-mixer/CueChannelStrip";
 import { CueTypeBadge } from "../CueTypeIcon";
+import { LiveCuePlaybackProgress, LiveCueWaveform } from "../LiveCuePlayback";
 import { PlaybackProgress } from "../PlaybackProgress";
 import { ActiveCueLevelControl } from "./ActiveCueLevelControl";
 
@@ -56,7 +55,6 @@ export const ActiveCueRow = memo(function ActiveCueRow({
   const cueLists = useProjectStore((s) => s.cueLists);
   const updateCue = useProjectStore((s) => s.updateCue);
   const clearFade = useFadeStore((s) => s.clearFade);
-  const playback = usePlaybackStore((s) => s.byCueId[cue.id]);
   const seekCue = useTransportStore((s) => s.seekCue);
   const fadeProperty = useFadeStore((s) => s.fadesByTargetId[cue.id]?.property);
   const fadeFrameMs = useFadeStore((s) => (cue.id in s.fadesByTargetId ? s.frameMs : 0));
@@ -170,15 +168,14 @@ export const ActiveCueRow = memo(function ActiveCueRow({
             onPointerDown={(e) => e.stopPropagation()}
           >
             <Box sx={{ flex: 1, minWidth: 0 }}>
-              <AudioWaveform
+              <LiveCueWaveform
+                cueId={cue.id}
                 assetPath={cue.assetPath}
                 inTime={cue.inTime}
                 outTime={cue.outTime}
-                positionSec={playback?.positionSec}
                 height={cue.type === "video" ? 48 : 36}
                 mediaKind={cue.type === "video" ? "video" : "audio"}
                 hoverPreview={cue.type === "video"}
-                seekable={!!playback}
                 onSeek={(positionSec) => seekCue(cue.id, positionSec)}
               />
             </Box>
@@ -195,7 +192,7 @@ export const ActiveCueRow = memo(function ActiveCueRow({
             {rangeLabel}
           </Typography>
         )}
-        {playback && cueShowsPlaybackProgress(cue) && <PlaybackProgress progress={playback} />}
+        {cueShowsPlaybackProgress(cue) && <LiveCuePlaybackProgress cueId={cue.id} />}
         {lightFadeProgress && <PlaybackProgress progress={lightFadeProgress} />}
         {propertyFadeProgress && <PlaybackProgress progress={propertyFadeProgress} />}
         {canVolumeFadeTarget(cue) && (

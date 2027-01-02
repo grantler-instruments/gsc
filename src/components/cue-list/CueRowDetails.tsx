@@ -1,4 +1,3 @@
-import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
 import { useDmxFadeCueProgress } from "../../hooks/useDmxFadeCueProgress";
@@ -29,11 +28,11 @@ import { getParallelGroupOrderConflict } from "../../lib/parallel-group-fire";
 import { cueShowsPlaybackProgress } from "../../lib/playback-slice";
 import { formatPlaybackRangeLabel } from "../../lib/time";
 import { formatWaitDurationLabel } from "../../lib/wait";
-import type { CuePlaybackProgress } from "../../stores/playback";
 import { useProjectStore } from "../../stores/project";
 import type { RunningSequence } from "../../stores/transport";
 import { cueDetailSx } from "../../theme/cueStyles";
 import type { Cue } from "../../types/cue";
+import { LiveCuePlaybackProgress } from "../LiveCuePlayback";
 import { PlaybackProgress } from "../PlaybackProgress";
 
 interface CueRowDetailsProps {
@@ -42,7 +41,6 @@ interface CueRowDetailsProps {
   childCount: number;
   active: boolean;
   sequenceProgress: RunningSequence | null;
-  playback: CuePlaybackProgress | undefined;
 }
 
 export function CueRowDetails({
@@ -51,7 +49,6 @@ export function CueRowDetails({
   childCount,
   active,
   sequenceProgress,
-  playback,
 }: CueRowDetailsProps) {
   const { t } = useTranslation();
   const fixtures = useProjectStore((s) => s.fixtures);
@@ -173,12 +170,13 @@ export function CueRowDetails({
           {loopLabel}
         </Typography>
       )}
-      {active && playback && cueShowsPlaybackProgress(cue) ? (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <PlaybackProgress progress={playback} compact tone={isWait ? "wait" : "media"} />
-          </Box>
-        </Box>
+      {active && cueShowsPlaybackProgress(cue) ? (
+        <LiveCuePlaybackProgress
+          cueId={cue.id}
+          compact
+          tone={isWait ? "wait" : "media"}
+          rowLayout
+        />
       ) : null}
       {isLightFadeCue(cue) && lightFadeProgress && (
         <PlaybackProgress progress={lightFadeProgress} compact />

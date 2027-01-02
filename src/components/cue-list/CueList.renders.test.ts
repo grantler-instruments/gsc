@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { triggerGoAndAdvance } from "../../lib/transport-actions";
+import { type CuePlaybackProgress, usePlaybackStore } from "../../stores/playback";
 import { useTransportStore } from "../../stores/transport";
 import { resetTestProject, testCue } from "../../test/fixtures/cues";
 import { GscThemeProvider } from "../../theme/GscThemeProvider";
@@ -96,5 +97,29 @@ describe("CueList re-renders", () => {
     );
     // The root turns active and its current step highlights; nothing else.
     expect([...rowRenders.keys()].sort()).toEqual(["c5", "c6"]);
+  });
+
+  it("playback progress updates the bar without re-rendering the playing row", async () => {
+    await act(async () => triggerGoAndAdvance(cues[0]));
+    rowRenders.clear();
+    for (let tick = 1; tick <= 5; tick++) {
+      await act(async () =>
+        usePlaybackStore.getState().setProgress([
+          {
+            cueId: "c0",
+            elapsedSec: tick,
+            sliceSec: 10,
+            positionSec: tick,
+            endSec: 10,
+            progress: tick / 10,
+            looping: false,
+          } satisfies CuePlaybackProgress,
+        ]),
+      );
+    }
+    expect(rowRenders.size).toBe(0);
+    expect(container.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe(
+      "50",
+    );
   });
 });

@@ -25,7 +25,6 @@ import { setActiveCueDrag, setCueDragData } from "../../lib/drag";
 import { isLightFadeReady } from "../../lib/fade";
 import { getParallelGroupOrderConflict } from "../../lib/parallel-group-fire";
 import { useIsAssetLoading } from "../../stores/asset-loading";
-import { usePlaybackStore } from "../../stores/playback";
 import { useProjectStore } from "../../stores/project";
 import { isCueInRunningStep, useTransportStore } from "../../stores/transport";
 import { useUiStore } from "../../stores/ui";
@@ -135,7 +134,6 @@ export const CueRow = memo(function CueRow({
   useRestartCssAnimation(rowRef, highlightAsTarget, targetHighlightToken);
   useRestartCssAnimation(cueNumberRef, highlightAsTarget, targetHighlightToken);
 
-  const playback = usePlaybackStore((s) => (active ? s.byCueId[cue.id] : undefined));
   const loadingAsset = useIsAssetLoading(cue.assetPath);
 
   const fixtures = useProjectStore((s) => s.fixtures);
@@ -305,7 +303,6 @@ export const CueRow = memo(function CueRow({
           childCount={childCount}
           active={active}
           sequenceProgress={sequenceProgress}
-          playback={playback}
         />
       </Box>
       {loadingAsset ? (
