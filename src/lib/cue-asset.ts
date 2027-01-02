@@ -1,6 +1,7 @@
 import { t } from "../i18n/t";
 import { getPlatform } from "../platform";
 import { isRemoteClient } from "../platform/remote-mode";
+import { useProjectLoadingStore } from "../stores/project-loading";
 import { useProjectLocationStore } from "../stores/project-location";
 import type { VfsEntry } from "../stores/vfs";
 import { useVfsStore } from "../stores/vfs";
@@ -147,6 +148,15 @@ function findAssetEntry(entries: VfsEntry[], assetPath: string): VfsEntry | unde
   return entries.find((entry) => normalizePath(entry.path) === normalized);
 }
 
+function isAssetStillOpening(assetPath: string): boolean {
+  const path = normalizePath(assetPath);
+  return useProjectLoadingStore
+    .getState()
+    .assetProgress.some(
+      (a) => (a.status === "pending" || a.status === "loading") && normalizePath(a.path) === path,
+    );
+}
+
 export function getCueAssetWarning(
   cue: Cue,
   entries: VfsEntry[] = useVfsStore.getState().entries,
@@ -161,6 +171,8 @@ export function getCueAssetWarning(
     };
   }
   if (!vfsHas(cue.assetPath)) {
+    // Opening a project registers its assets one by one: not missing, just not there yet.
+    if (isAssetStillOpening(cue.assetPath)) return null;
     const entry = findAssetEntry(entries, cue.assetPath);
     if (entry) {
       if (getPlatform() === "tauri" && useProjectLocationStore.getState().rootDir) {

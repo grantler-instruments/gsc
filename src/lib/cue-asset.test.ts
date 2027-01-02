@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { useProjectLoadingStore } from "../stores/project-loading";
 import type { VfsEntry } from "../stores/vfs";
 import { testCue } from "../test/fixtures/cues";
 import {
@@ -83,6 +84,21 @@ describe("getCueAssetWarning", () => {
     const cue = testCue("a", "Intro", "audio", { assetPath: "/assets/ghost.wav" });
     const warning = getCueAssetWarning(cue, []);
     expect(warning?.detail).toBe("Asset missing from project");
+  });
+
+  it("does not warn while a project open is still registering the asset", () => {
+    const cue = testCue("a", "Intro", "audio", { assetPath: "/assets/ghost.wav" });
+    const loading = useProjectLoadingStore.getState();
+    loading.initAssetProgress([{ path: "/assets/ghost.wav" }]);
+    try {
+      expect(getCueAssetWarning(cue, [])).toBeNull();
+      loading.setAssetStatus("/assets/ghost.wav", "loading");
+      expect(getCueAssetWarning(cue, [])).toBeNull();
+      loading.setAssetStatus("/assets/ghost.wav", "missing");
+      expect(getCueAssetWarning(cue, [])?.detail).toBe("Asset missing from project");
+    } finally {
+      loading.clearAssetProgress();
+    }
   });
 });
 
