@@ -25,6 +25,7 @@ import {
 import {
   diskPathForAsset,
   projectJsonDiskPath,
+  reconcileDiskAssetPaths,
   registerDiskAssetPaths,
   saveAllVfsAssetsToDisk,
   virtualPathsFromRelativeFiles,
@@ -293,11 +294,7 @@ export async function loadProjectFromFolder(
     diskPaths = virtualPathsFromRelativeFiles(relFiles);
   }
 
-  const paths = collectSessionAssetPaths(
-    snap,
-    diskPaths.map((p) => ({ path: p })),
-  );
-  const uniquePaths = [...new Set(paths)];
+  const uniquePaths = reconcileDiskAssetPaths(collectSessionAssetPaths(snap, []), diskPaths);
   finishRestoreStep("collect-assets", `${uniquePaths.length} assets`);
 
   const { initAssetProgress, setAssetStatus } = useProjectLoadingStore.getState();
