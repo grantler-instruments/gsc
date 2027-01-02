@@ -48,3 +48,33 @@ it("does not cache a stale decode after replacement", async () => {
   await pending;
   expect(getCachedAudioBuffer("/audio")).toBeUndefined();
 });
+
+it("decodes offline at the output rate instead of holding a realtime context open", async () => {
+  vi.resetModules();
+  const close = vi.fn(async () => {});
+  const offline = vi.fn();
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      sampleRate = 44_100;
+      close = close;
+    },
+  );
+  vi.stubGlobal(
+    "OfflineAudioContext",
+    class {
+      constructor(channels: number, length: number, rate: number) {
+        offline(channels, length, rate);
+      }
+    },
+  );
+  try {
+    const { getDecodeAudioContext } = await import("./buffer-cache");
+    const ctx = getDecodeAudioContext();
+    expect(getDecodeAudioContext()).toBe(ctx);
+    expect(offline).toHaveBeenCalledExactlyOnceWith(1, 1, 44_100);
+    expect(close).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

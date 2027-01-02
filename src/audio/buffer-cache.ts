@@ -26,11 +26,27 @@ export function subscribeAudioDecodes(listener: () => void): () => void {
 }
 /** In-flight decodes so concurrent loads of one path decode once. */
 const decoding = new Map<string, Promise<AudioBuffer | null>>();
-let decodeCtx: AudioContext | null = null;
-/** Shared context for decode / waveform probes (not for playback output). */
-export function getDecodeAudioContext(): AudioContext {
+let decodeCtx: BaseAudioContext | null = null;
+
+/** The output device rate, so decoded buffers play without resampling. */
+function outputSampleRate(): number {
+  const probe = new AudioContext();
+  const rate = probe.sampleRate;
+  void probe.close().catch(() => {});
+  return rate;
+}
+
+/**
+ * Shared context for decode / waveform probes (not for playback output).
+ * Offline: a realtime context would keep an output stream (and its audio
+ * thread) running for the whole session just to decode files.
+ */
+export function getDecodeAudioContext(): BaseAudioContext {
   if (!decodeCtx) {
-    decodeCtx = new AudioContext();
+    decodeCtx =
+      typeof OfflineAudioContext === "undefined"
+        ? new AudioContext()
+        : new OfflineAudioContext(1, 1, outputSampleRate());
   }
   return decodeCtx;
 }
@@ -46,7 +62,7 @@ export function getCachedAudioBuffer(assetPath: string): AudioBuffer | undefined
   return entry.buffer;
 }
 
-async function decodeAsset(assetPath: string, ctx: AudioContext): Promise<AudioBuffer | null> {
+async function decodeAsset(assetPath: string, ctx: BaseAudioContext): Promise<AudioBuffer | null> {
   const blob = (await resolveAssetBlob(assetPath)) ?? vfsGet(assetPath);
   if (!blob) return null;
   return ctx.decodeAudioData(await blob.arrayBuffer());
@@ -54,7 +70,7 @@ async function decodeAsset(assetPath: string, ctx: AudioContext): Promise<AudioB
 
 export async function loadAudioBuffer(
   assetPath: string,
-  ctx: AudioContext = getDecodeAudioContext(),
+  ctx: BaseAudioContext = getDecodeAudioContext(),
 ): Promise<AudioBuffer | null> {
   const cached = getCachedAudioBuffer(assetPath);
   if (cached) return cached;
