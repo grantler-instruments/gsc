@@ -83,8 +83,23 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run pages-deploy-experimental.yml --ref main -f artifact_run_id="${{ github.run_id }}"
 
-  release:
+  # tauri-action only finds assets to replace on the first page (30) of the
+  # release's asset list; see scripts/ci/prune-release-assets.sh.
+  prune-assets:
     needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Prune old experimental release assets
+        env:
+          RELEASE_TAG: experimental
+          KEEP: "2"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./scripts/ci/prune-release-assets.sh
+
+  release:
+    needs: [test, prune-assets]
     strategy:
       fail-fast: false
       matrix:
