@@ -2,7 +2,6 @@ import { type ReactNode, useMemo } from "react";
 import { applyAssetPayloads } from "../../lib/asset-drop";
 import { triggerGoAndAdvance, triggerHotCue } from "../../lib/transport-actions";
 import { useProjectStore } from "../../stores/project";
-import type { RunningSequence } from "../../stores/transport";
 import { useUiStore } from "../../stores/ui";
 import type { Cue } from "../../types/cue";
 
@@ -12,7 +11,6 @@ interface CueListActionsProviderProps {
   canEdit: boolean;
   listId: string;
   allCues: Cue[];
-  runningSequences: Record<string, RunningSequence>;
   /** When true, GO fires cues as overlays (hot cues) without advancing the list. */
   hot?: boolean;
   children: ReactNode;
@@ -22,7 +20,6 @@ export function CueListActionsProvider({
   canEdit,
   listId,
   allCues,
-  runningSequences,
   hot = false,
   children,
 }: CueListActionsProviderProps) {
@@ -40,7 +37,6 @@ export function CueListActionsProvider({
       canEdit,
       listId,
       allCues,
-      runningSequences,
       onGo: (cue) => (hot ? triggerHotCue(cue) : triggerGoAndAdvance(cue)),
       onRemove: removeCue,
       onCreateStop: addStopCueForTarget,
@@ -61,7 +57,6 @@ export function CueListActionsProvider({
       canEdit,
       listId,
       allCues,
-      runningSequences,
       hot,
       removeCue,
       addStopCueForTarget,

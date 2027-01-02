@@ -191,14 +191,16 @@ export const useTransportStore = create<TransportState>()(
           return { runningSequences };
         }),
 
-      clearAllRunningSequences: () => set({ runningSequences: {} }),
+      clearAllRunningSequences: () => {
+        if (hasRunningSequences(get().runningSequences)) set({ runningSequences: {} });
+      },
 
       stop: () => {
         clearSequenceTimers();
         for (const id of Object.keys(useFadeStore.getState().dmxFadesByFadeCueId)) {
           useFadeStore.getState().clearDmxFade(id);
         }
-        set({ runningSequences: {} });
+        get().clearAllRunningSequences();
         // Cues with a fade out ramp down; everything else stops at once.
         get().releaseMany(get().activeCueIds);
         if (get().activeCueIds.length === 0) {

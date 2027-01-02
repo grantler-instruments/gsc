@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { cueMissingAsset, cueUsesAsset } from "../../lib/cue-asset";
 import { type CueListNode, getChildCues, isContainerCue, isCueActive } from "../../lib/cues";
+import { useProjectLoadingStore } from "../../stores/project-loading";
 import type { RunningSequence } from "../../stores/transport";
 import { useUiStore } from "../../stores/ui";
 import { useVfsStore } from "../../stores/vfs";
@@ -58,6 +59,8 @@ export function CueListTree({
   onRenameCancel,
 }: CueListTreeProps) {
   const assetEntries = useVfsStore((s) => s.entries);
+  // Re-check missing assets as a project open registers them.
+  useProjectLoadingStore((s) => s.assetProgress);
   const hoveredAssetPath = useUiStore((s) => s.hoveredAssetPath);
   const cueDragging = useCueDragActive();
 
@@ -85,7 +88,9 @@ export function CueListTree({
         active={isCueActive(node.cue, cues, activeCueIds, runningSequences, dmxFadesByFadeCueId)}
         missingAsset={cueMissingAsset(node.cue, assetEntries)}
         highlightAsTarget={highlightAsTarget}
-        targetHighlightToken={targetHighlightToken}
+        // Only a highlighted row restarts its animation; passing the token to every row
+        // would re-render the whole list on each hover or selection change.
+        targetHighlightToken={highlightAsTarget ? targetHighlightToken : ""}
         onHoverChange={onHoverChange}
         onSelect={(e) => onSelect(node.cue.id, e)}
         onContextMenu={(e) => onContextMenu(node.cue.id, e)}

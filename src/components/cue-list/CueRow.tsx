@@ -27,7 +27,7 @@ import { getParallelGroupOrderConflict } from "../../lib/parallel-group-fire";
 import { useIsAssetLoading } from "../../stores/asset-loading";
 import { usePlaybackStore } from "../../stores/playback";
 import { useProjectStore } from "../../stores/project";
-import { isCueInRunningStep } from "../../stores/transport";
+import { isCueInRunningStep, useTransportStore } from "../../stores/transport";
 import { useUiStore } from "../../stores/ui";
 import {
   cueAssetSx,
@@ -118,7 +118,6 @@ export const CueRow = memo(function CueRow({
     canEdit,
     listId,
     allCues,
-    runningSequences,
     onGo,
     onRemove,
     onCreateStop,
@@ -156,7 +155,13 @@ export const CueRow = memo(function CueRow({
     isLightFade && !lightFadeTargetMissing && !isLightFadeReady(cue, fixtures, allCues);
   const assetWarning = getCueAssetWarning(cue);
   const parallelConflict = isParallel ? getParallelGroupOrderConflict(cue, allCues) : null;
-  const isCurrentSequenceStep = isCueInRunningStep(runningSequences, cue.id);
+  // Per-row selections: a sequence step or stop must not re-render every row.
+  const isCurrentSequenceStep = useTransportStore((s) =>
+    isCueInRunningStep(s.runningSequences, cue.id),
+  );
+  const sequenceProgress = useTransportStore((s) =>
+    isSequence ? (s.runningSequences[cue.id] ?? null) : null,
+  );
 
   const hasWarning =
     missingAsset ||
@@ -299,7 +304,7 @@ export const CueRow = memo(function CueRow({
           allCues={allCues}
           childCount={childCount}
           active={active}
-          runningSequences={runningSequences}
+          sequenceProgress={sequenceProgress}
           playback={playback}
         />
       </Box>

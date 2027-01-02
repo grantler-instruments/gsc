@@ -109,13 +109,7 @@ export function CueList({ listId, tabsKind }: CueListProps = {}) {
         trailing={listId && tabsKind === "sequence" ? <HotCueVisibilityToggle /> : undefined}
       />
 
-      <CueListActionsProvider
-        canEdit={canEdit}
-        listId={list.id}
-        allCues={cues}
-        runningSequences={runningSequences}
-        hot={isHotList}
-      >
+      <CueListActionsProvider canEdit={canEdit} listId={list.id} allCues={cues} hot={isHotList}>
         <Box sx={cueListScrollRegionSx}>
           {isHotList && showMode ? (
             <HotCueGrid listId={list.id} />

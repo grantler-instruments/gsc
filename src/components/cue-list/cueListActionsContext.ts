@@ -1,6 +1,5 @@
 import { createContext, useContext } from "react";
 import type { AssetDragPayload } from "../../lib/drag";
-import type { RunningSequence } from "../../stores/transport";
 import type { Cue } from "../../types/cue";
 
 // Keep context identity independent of the provider's Fast Refresh boundary.
@@ -8,7 +7,6 @@ export interface CueListActionsContextValue {
   canEdit: boolean;
   listId: string;
   allCues: Cue[];
-  runningSequences: Record<string, RunningSequence>;
   onGo: (cue: Cue) => void;
   onRemove: (cueId: string) => void;
   onCreateStop: (cueId: string) => void;
