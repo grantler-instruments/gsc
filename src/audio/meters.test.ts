@@ -70,6 +70,39 @@ describe("audio meters", () => {
     expect(meters.getReading("cue")).toBe(SILENT_METER);
   });
 
+  it("feeds the analysers only while a meter is on screen", () => {
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn(() => 1),
+    );
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const ctx = createMockAudioContext();
+    const connect = vi.fn();
+    const disconnect = vi.fn();
+    const source = { ...createMockAudioNode(), connect, disconnect } as unknown as AudioNode;
+    const meters = new AudioMeters();
+
+    meters.attach("cue", ctx, source);
+    expect(connect).not.toHaveBeenCalled();
+
+    const stop = meters.subscribe("cue", () => {});
+    expect(connect).toHaveBeenCalledOnce();
+    const stop2 = meters.subscribe("cue", () => {});
+    expect(connect).toHaveBeenCalledOnce();
+
+    stop();
+    expect(disconnect).not.toHaveBeenCalled();
+    stop2();
+    expect(disconnect).toHaveBeenCalledOnce();
+
+    // A view that subscribes before the voice starts connects on attach.
+    meters.remove("cue");
+    meters.subscribe("next", () => {});
+    const next = { ...createMockAudioNode(), connect: vi.fn(), disconnect: vi.fn() };
+    meters.attach("next", ctx, next as unknown as AudioNode);
+    expect(next.connect).toHaveBeenCalledOnce();
+  });
+
   it("shares the display clock and cancels it when the last view unsubscribes", () => {
     const request = vi.fn(() => 1);
     const cancel = vi.fn();

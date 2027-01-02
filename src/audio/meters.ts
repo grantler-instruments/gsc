@@ -12,7 +12,10 @@ export const MASTER_METER_ID = "master";
 
 export function samplePeakDb(samples: Float32Array): number {
   let peak = 0;
-  for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+  for (let i = 0; i < samples.length; i++) {
+    const sample = samples[i] < 0 ? -samples[i] : samples[i];
+    if (sample > peak) peak = sample;
+  }
   return Math.max(-60, 20 * Math.log10(peak));
 }
 
@@ -26,6 +29,8 @@ interface Tap {
   heldUntil: number[];
   clippedUntil: number;
   lastRead: number;
+  /** Source feeds the analysers only while a meter for this tap is on screen. */
+  connected: boolean;
 }
 
 export class AudioMeters {
@@ -38,7 +43,8 @@ export class AudioMeters {
     const existing = this.taps.get(id);
     if (existing?.source === source) {
       // Routing reconciliation may have disconnected every output on this source.
-      source.connect(existing.splitter);
+      existing.connected = false;
+      if (this.listeners.has(id)) this.connectTap(existing);
       return;
     }
     this.remove(id);
@@ -50,8 +56,7 @@ export class AudioMeters {
       analyser.fftSize = size;
       splitter.connect(analyser, channel);
     });
-    source.connect(splitter);
-    this.taps.set(id, {
+    const tap: Tap = {
       ctx,
       source,
       splitter,
@@ -61,7 +66,27 @@ export class AudioMeters {
       heldUntil: [0, 0],
       clippedUntil: 0,
       lastRead: 0,
-    });
+      connected: false,
+    };
+    this.taps.set(id, tap);
+    if (this.listeners.has(id)) this.connectTap(tap);
+  }
+
+  // Analysers cost audio-thread time per render quantum: keep unwatched taps out of the graph.
+  private connectTap(tap: Tap): void {
+    if (tap.connected) return;
+    tap.source.connect(tap.splitter);
+    tap.connected = true;
+  }
+
+  private disconnectTap(tap: Tap): void {
+    tap.connected = false;
+    tap.reading = SILENT_METER;
+    try {
+      tap.source.disconnect(tap.splitter);
+    } catch {
+      /* Already disconnected by routing. */
+    }
   }
 
   remove(id: string): void {
@@ -87,10 +112,16 @@ export class AudioMeters {
       this.listeners.set(id, listeners);
     }
     listeners.add(listener);
+    const tap = this.taps.get(id);
+    if (tap) this.connectTap(tap);
     if (this.frame === undefined) this.frame = requestAnimationFrame(this.tick);
     return () => {
       listeners.delete(listener);
-      if (!listeners.size) this.listeners.delete(id);
+      if (!listeners.size && this.listeners.get(id) === listeners) {
+        this.listeners.delete(id);
+        const current = this.taps.get(id);
+        if (current) this.disconnectTap(current);
+      }
       if (!this.listeners.size && this.frame !== undefined) {
         cancelAnimationFrame(this.frame);
         this.frame = undefined;
